@@ -168,6 +168,15 @@ tianma/{gameId}/AssetCache
 | 下载后写入 Unity 文件 | `DownloadToMemory` / `ReadLocal` → `byte[]` → `File.WriteAllBytes` |
 | 已写入 SDK OPFS 的文件 | `UploadFromLocal` / `ReadLocal` |
 
+原因：
+
+- SDK OPFS 按浏览器 origin 隔离，Unity 的持久化目录是 Emscripten FS / IDBFS，两者不互通
+- SDK 不把绝对路径暴露给 H5，避免平台差异、路径穿越和权限问题
+- 内存字节接口是唯一同时适用于 Unity 与 H5 的通道，文件会整体进入内存，不支持流式传输
+
+`ReadLocal`、`UploadFromLocal`、`DownloadToLocal` 只能传 SDK 沙箱内的相对路径；  
+`Application.persistentDataPath` 或其他绝对路径必须先由 C# 读成 `byte[]`，再走 `UploadFromMemory` / `DownloadToMemory`，不要把路径直接传给 jslib。
+
 ### 字节数组与指针
 
 上传 / 写入：

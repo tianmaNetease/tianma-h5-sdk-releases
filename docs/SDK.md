@@ -362,13 +362,13 @@ const result = await payProduct(
 文件服务以唯一相对路径为 key；同一个相对路径既用于上传，也用于下载。
 
 ```text
-业务 Blob / bytes
+业务内存 bytes
        ↕
 SDK OPFS 沙箱
        ↕
-fp 远端文件
+filepick 远端文件服务器
        ↕
-Server 文件映射
+SDK Server 文件映射
 ```
 
 ### SDK 沙箱
@@ -379,33 +379,37 @@ Server 文件映射
 tianma/{gameId}/AssetCache
 ```
 
-它不是操作系统目录，也不是 Unity 的 `Application.persistentDataPath`。
+它不是操作系统目录，也不是宿主或引擎的持久化目录。
 
-按来源选择接口：
+文件位置决定使用哪组接口：
 
-| 文件来源 | 接口 |
+| 文件位置 | 接口 |
 |---|---|
-| H5 用户选择的文件（`File` / `Blob`） | `uploadFromMemory(file, relativePath)` |
-| H5 已写入 SDK OPFS 的文件 | `uploadFromLocal(relativePath)` |
-| Unity 的 `Application.persistentDataPath` 文件 | C# 读取 `byte[]` → `TianmaH5SDK.UploadFromMemory` |
-| Unity 中已在 SDK OPFS 的文件 | `TianmaH5SDK.UploadFromLocal` |
+| 已在 SDK 沙箱内（相对路径） | `uploadFromLocal` / `downloadToLocal` / `readLocal` / `writeLocal` / `hasLocal` / `removeLocal` / 目录接口 |
+| 不在 SDK 沙箱内（内存 `Blob` / bytes） | `uploadFromMemory` / `downloadToMemory` |
 
-### 跨沙箱交互
+- 沙箱内的文件直接用相对路径调用 local 相关 API
+- 沙箱外的文件先读成内存 bytes / `Blob`，再走内存接口
+- SDK 不接受沙箱外的绝对路径
 
-Unity 文件和 SDK OPFS 属于两套文件系统，统一走内存接口：
+### 沙箱外文件
 
-- Unity 上传：`File.ReadAllBytes` → `TianmaH5SDK.UploadFromMemory`
-- Unity 下载 / 读取：`TianmaH5SDK.DownloadToMemory` / `ReadLocal` → `byte[]` → `File.WriteAllBytes`
+沙箱外文件与 SDK 沙箱属于两套文件系统，统一通过内存字节交换：
+
+```text
+沙箱外文件 → 业务读成 bytes / Blob → uploadFromMemory → SDK 沙箱 / fp
+fp / SDK 沙箱 → downloadToMemory / readLocal → bytes / Blob → 业务写入沙箱外文件
+```
 
 原因：
 
-- OPFS 按浏览器 origin 隔离，跨域页面不共享
-- Unity WebGL 的持久化目录是 Emscripten FS / IDBFS，H5 不能直接读写
-- 不把绝对路径暴露给 H5，避免平台差异、路径穿越和权限问题
-- 内存接口是唯一同时适用于 H5 与 Unity 的字节通道
+- OPFS 按浏览器 origin 隔离，不同页面不共享
+- 宿主 / 引擎的持久化目录与浏览器沙箱不互通
+- SDK 不暴露绝对路径，避免平台差异、路径穿越和权限问题
+- 内存接口是唯一通用的字节通道
 - 代价是文件会整体进入内存；当前文件服务不支持流式传输
 
-不要把 `Application.persistentDataPath` 或 Unity 绝对路径传给 `readLocal` / `uploadFromLocal` / `downloadToLocal`。
+不要把沙箱外的绝对路径传给 `readLocal` / `uploadFromLocal` / `downloadToLocal`。
 
 ### 接口
 

@@ -40,23 +40,25 @@ npm install <npm-name>@<version>  # 指定版本
 2. Unity `Window → Package Manager → + → Add package from disk...`
 3. 选择解压目录里的 `package.json`
 
-在线安装（Git URL）：
+在线安装（Git URL，按版本目录）：
 
 ```text
-https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity
+https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/1.0.0
 ```
 
 私有仓库需先配置 Git 凭据；推荐 SSH：
 
 ```text
-git@github.com:tianmaNetease/tianma-h5-sdk-releases.git?path=/unity
+git@github.com:tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/1.0.0
 ```
 
-指定版本（release tag，每次上传自动创建；也可用提交 SHA）：
+可叠加 release tag 固定提交（每次上传自动创建）：
 
 ```text
-https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity#v1.0.0
+https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/1.0.0#v1.0.0
 ```
+
+安装其他版本时替换 URL 里的版本目录。
 
 完整接入、WebGL 模板与特殊处理见包内 `README.md`；接口、流程与错误码见 `SDK.md`。
 
@@ -85,10 +87,11 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases/tag/v1.0.0
 ## 目录
 
 ```text
+releases/<版本>/       h5.zip / npm.zip / unity.zip
+unity/<版本>/          对应版本的 UPM 包（Git URL 在线安装）
 docs/                  各渠道 README + SDK.md
-unity/                 最新 UPM 包（Git URL 在线安装）
 CHANGELOG.md           版本更新记录
 LICENSE                使用许可
 ```
 
-版本压缩包在 GitHub Releases 的 `v<version>` tag 下，不进仓库目录。
+同一版本压缩包也在 GitHub Releases 的 `v<version>` tag 下。

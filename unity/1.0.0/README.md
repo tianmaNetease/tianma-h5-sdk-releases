@@ -49,25 +49,25 @@ unity/
 
 ### 方式二：UPM 在线安装（Git URL）
 
-产物仓库根目录维护了一份最新的 UPM 包，Unity `Window → Package Manager → + → Add package from git URL...`
-填入：
+产物仓库按版本存档 UPM 包（`unity/<version>/`），Unity `Window → Package Manager →
++ → Add package from git URL...` 填入：
 
 ```text
-https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity
+https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/1.0.0
 ```
 
-固定某个版本时，在 URL 后加 release tag（每次上传自动创建）：
+可以再叠加 release tag 固定提交（每次上传自动创建）：
 
 ```text
-https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity#v1.0.0
+https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/1.0.0#v1.0.0
 ```
 
-也可以用具体提交的 SHA：`?path=/unity#<commit-sha>`。
+安装其他版本时把 URL 里的版本号换成对应目录名。
 
 私有仓库需要先配置 Git 凭据，推荐 SSH（本机已把 key 加到 GitHub）：
 
 ```text
-git@github.com:tianmaNetease/tianma-h5-sdk-releases.git?path=/unity
+git@github.com:tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/1.0.0
 ```
 
 使用 HTTPS 时由 Git Credential Manager 提供凭据；UPM 不会弹登录框。

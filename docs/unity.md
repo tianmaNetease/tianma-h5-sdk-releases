@@ -242,8 +242,9 @@ TianmaH5SDK.OnSDKBridgeError += result => { ... }
 UNITY_WEBGL && !UNITY_EDITOR
 ```
 
-编辑器里不要调用 native 接口，否则会触发 `DllNotFound`。  
-`DllImport` 已经用条件编译包裹。
+编辑器里不要依赖 native 接口：非 WebGL / 编辑器下所有 Native 方法都是空实现，
+只保证编译通过，不会触发 C# 回调。  
+`DllImport` 已经用条件编译包裹，非 WebGL 分支提供同签名空实现。
 
 ## 边界
 

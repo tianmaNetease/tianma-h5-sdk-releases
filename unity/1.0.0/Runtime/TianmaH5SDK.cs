@@ -15,18 +15,24 @@ public static partial class TianmaH5SDK
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "init")]
-#endif
     private static extern void NativeInit();
+#else
+    private static void NativeInit() { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "getGameId")]
-#endif
     private static extern int NativeGetGameId();
+#else
+    private static int NativeGetGameId() { return -1; }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "getUid")]
-#endif
     private static extern int NativeGetUid();
+#else
+    private static int NativeGetUid() { return -1; }
+#endif
 
     /// <summary>桥 / SDK 未就绪统一错误；参数为 SDKResult JSON</summary>
     public static event Action<string> OnSDKBridgeError;
@@ -82,8 +88,10 @@ public static partial class TianmaH5SDK
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "recordPlay")]
-#endif
     private static extern void NativeRecordPlay(int procedureId, string procedureName);
+#else
+    private static void NativeRecordPlay(int procedureId, string procedureName) { }
+#endif
 
     public static void RecordPlay(int procedureId, string procedureName, Action<string> onResult)
     {
@@ -97,58 +105,80 @@ public static partial class TianmaH5SDK
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "getProducts")]
-#endif
     private static extern void NativeGetProducts();
+#else
+    private static void NativeGetProducts() { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "getExchangeCoins")]
-#endif
     private static extern void NativeGetExchangeCoins();
+#else
+    private static void NativeGetExchangeCoins() { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "getBalance")]
-#endif
     private static extern void NativeGetBalance();
+#else
+    private static void NativeGetBalance() { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "getPurchaseCounts")]
-#endif
     private static extern void NativeGetPurchaseCounts();
+#else
+    private static void NativeGetPurchaseCounts() { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "isAlreadyBought")]
-#endif
     private static extern void NativeIsAlreadyBought(string productId);
+#else
+    private static void NativeIsAlreadyBought(string productId) { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "isOnlyBuyOnce")]
-#endif
     private static extern int NativeIsOnlyBuyOnce(string productJson);
+#else
+    private static int NativeIsOnlyBuyOnce(string productJson) { return 0; }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "exchangeCoin")]
-#endif
     private static extern void NativeExchangeCoin(int coinId, int count);
+#else
+    private static void NativeExchangeCoin(int coinId, int count) { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "buyGoods")]
-#endif
     private static extern void NativeBuyGoods(int goodsId, int count);
+#else
+    private static void NativeBuyGoods(int goodsId, int count) { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "getPayOrderStatus")]
-#endif
     private static extern void NativeGetPayOrderStatus(int orderId);
+#else
+    private static void NativeGetPayOrderStatus(int orderId) { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "openCharge")]
-#endif
     private static extern void NativeOpenCharge(int amount);
+#else
+    private static void NativeOpenCharge(int amount) { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "payProduct")]
-#endif
     private static extern void NativePayProductWithDisplay(string productId, string name, string image);
+#else
+    private static void NativePayProductWithDisplay(string productId, string name, string image) { }
+#endif
 
     public static void GetProducts(Action<string> onResult)
     {
@@ -219,68 +249,94 @@ public static partial class TianmaH5SDK
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "uploadFromMemory")]
-#endif
     private static extern void NativeUploadFromMemory(IntPtr content, int length, string relativePath);
+#else
+    private static void NativeUploadFromMemory(IntPtr content, int length, string relativePath) { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "uploadFromLocal")]
-#endif
     private static extern void NativeUploadFromLocal(string relativePath);
+#else
+    private static void NativeUploadFromLocal(string relativePath) { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "downloadToMemory")]
-#endif
     private static extern void NativeDownloadToMemory(string relativePath);
+#else
+    private static void NativeDownloadToMemory(string relativePath) { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "freeDownloadBuffer")]
-#endif
     private static extern void NativeFreeDownloadBuffer(IntPtr ptr);
+#else
+    private static void NativeFreeDownloadBuffer(IntPtr ptr) { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "downloadToLocal")]
-#endif
     private static extern void NativeDownloadToLocal(string relativePath);
+#else
+    private static void NativeDownloadToLocal(string relativePath) { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "removeUploadedFile")]
-#endif
     private static extern void NativeRemoveUploadedFile(string relativePath);
+#else
+    private static void NativeRemoveUploadedFile(string relativePath) { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "removeLocal")]
-#endif
     private static extern void NativeRemoveLocal(string relativePath);
+#else
+    private static void NativeRemoveLocal(string relativePath) { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "writeLocal")]
-#endif
     private static extern void NativeWriteLocal(IntPtr content, int length, string relativePath);
+#else
+    private static void NativeWriteLocal(IntPtr content, int length, string relativePath) { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "readLocal")]
-#endif
     private static extern void NativeReadLocal(string relativePath);
+#else
+    private static void NativeReadLocal(string relativePath) { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "hasLocal")]
-#endif
     private static extern void NativeHasLocal(string relativePath);
+#else
+    private static void NativeHasLocal(string relativePath) { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "createFolder")]
-#endif
     private static extern void NativeCreateFolder(string relativePath);
+#else
+    private static void NativeCreateFolder(string relativePath) { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "removeFolder")]
-#endif
     private static extern void NativeRemoveFolder(string relativePath);
+#else
+    private static void NativeRemoveFolder(string relativePath) { }
+#endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "getFolder")]
-#endif
     private static extern void NativeGetFolder(string relativePath);
+#else
+    private static void NativeGetFolder(string relativePath) { }
+#endif
 
     public static void UploadFromMemory(byte[] content, string relativePath, Action<string> onResult)
     {

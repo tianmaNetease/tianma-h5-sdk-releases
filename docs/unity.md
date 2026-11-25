@@ -156,7 +156,8 @@ tianma/{gameId}/AssetCache
 | Unity 文件来源 | 方案 |
 |---|---|
 | Unity 持久化目录文件上传 | `File.ReadAllBytes` → `UploadFromMemory` |
-| 下载后写入 Unity 文件 | `DownloadToMemory` / `ReadLocal` → `byte[]` → `File.WriteAllBytes` |
+| 云端文件下载到 Unity | `DownloadToMemory` → `byte[]` → `File.WriteAllBytes` |
+| SDK 本地存储读取到 Unity | `ReadLocal` → `byte[]` → `File.WriteAllBytes` |
 | 已写入 SDK 本地存储的文件 | `UploadFromLocal` / `ReadLocal` |
 
 原因：

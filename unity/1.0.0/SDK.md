@@ -363,81 +363,52 @@ const result = await payProduct(
 
 ## 文件服务
 
-文件服务以唯一相对路径为 key；同一个相对路径既用于上传，也用于下载。
+文件服务只有两种文件位置，业务不需要感知远端存储、文件地址或映射表：
 
-```text
-业务内存 bytes
-       ↕
-SDK 本地沙箱
-（优先 OPFS，回退 IndexedDB）
-       ↕
-filepick 远端文件服务器
-       ↕
-SDK Server 文件映射
-```
+| 文件位置 | 说明 | 使用接口 |
+|---|---|---|
+| 内存 | 业务自己持有的字节数组 | `uploadFromMemory` / `downloadToMemory` |
+| SDK 本地沙箱 | SDK 管理的相对路径空间 | `uploadFromLocal` / `downloadToLocal` / `readLocal` / `writeLocal` / `hasLocal` / `removeLocal` / 目录接口 |
 
-### SDK 沙箱
+### 上传 / 下载
 
-`local` 只指 SDK 自己管理的本地沙箱（优先 OPFS，不支持时回退 IndexedDB）：
+| 操作 | API | 结果 |
+|---|---|---|
+| 上传字节数组到云端 | `uploadFromMemory(blob, relativePath)` | `null` |
+| 下载云端文件为字节数组 | `downloadToMemory(relativePath)` | `Blob` |
+| 沙箱文件上传到云端 | `uploadFromLocal(relativePath)` | `null` |
+| 云端文件下载到沙箱 | `downloadToLocal(relativePath)` | `null` |
+| 读取沙箱文件 | `readLocal(relativePath)` | `Blob` |
+| 写入沙箱文件 | `writeLocal(relativePath, blob)` | `null` |
+| 查询 / 删除沙箱文件 | `hasLocal` / `removeLocal` | `boolean` / `null` |
+| 创建 / 删除 / 查询沙箱目录 | `createFolder` / `removeFolder` / `getFolder` | `null` / `null` / `boolean` |
+| 删除云端文件记录 | `removeUploadedFile(relativePath)` | `null` |
+
+- 同一个相对路径既是上传 key，也是下载 key
+- `uploadFromMemory` 只把字节数组上传到云端，不写入本地沙箱
+- `downloadToMemory` 只把云端文件下载成字节数组，不读取本地沙箱
+- `downloadToMemory` / `downloadToLocal` 只能下载通过 SDK 上传过的文件；没有云端记录会返回 `-202`
+- `removeUploadedFile` 只删除云端记录，不删除已上传的远端文件
+
+### 本地沙箱
+
+`local` 只指 SDK 自己管理的本地沙箱：
 
 ```text
 tianma/{gameId}/AssetCache
 ```
 
-它不是操作系统目录，也不是宿主或引擎的持久化目录。
+它不是操作系统目录，也不是宿主或引擎的持久化目录。SDK 会自动选择浏览器本地存储；两者都不可用时本地接口返回 `-213`。沙箱不是永久存储，WebView 清理缓存时可能被删除。
 
-同一环境只会使用一种后端：有 OPFS 用 OPFS，没有则用 IndexedDB；两者都不可用时本地接口返回 `-213`。OPFS 与 IndexedDB 的数据不互通，OPFS 旧文件不会自动迁移到 IndexedDB；两者都可能被 WebView 清理，不能当作永久存储。
+### 路径
 
-文件位置决定使用哪组接口：
-
-| 文件位置 | 接口 |
-|---|---|
-| 已在 SDK 沙箱内（相对路径） | `uploadFromLocal` / `downloadToLocal` / `readLocal` / `writeLocal` / `hasLocal` / `removeLocal` / 目录接口 |
-| 不在 SDK 沙箱内（内存 `Blob` / bytes） | `uploadFromMemory` / `downloadToMemory` |
-
-- 沙箱内的文件直接用相对路径调用 local 相关 API
-- 沙箱外的文件先读成内存 bytes / `Blob`，再走内存接口
-- SDK 不接受沙箱外的绝对路径
-
-### 沙箱外文件
-
-沙箱外文件与 SDK 沙箱属于两套文件系统，统一通过内存字节交换：
+业务只传相对路径，例如：
 
 ```text
-沙箱外文件 → 业务读成 bytes / Blob → uploadFromMemory → SDK 沙箱 / fp
-fp / SDK 沙箱 → downloadToMemory / readLocal → bytes / Blob → 业务写入沙箱外文件
+/A/B/C.png
 ```
 
-原因：
-
-- 浏览器本地存储（OPFS / IndexedDB）按 origin 隔离，不同页面不共享
-- 宿主 / 引擎的持久化目录与浏览器沙箱不互通
-- SDK 不暴露绝对路径，避免平台差异、路径穿越和权限问题
-- 内存接口是唯一通用的字节通道
-- 代价是文件会整体进入内存；当前文件服务不支持流式传输
-
-不要把沙箱外的绝对路径传给 `readLocal` / `uploadFromLocal` / `downloadToLocal`。
-
-### 接口
-
-| API | 返回 `data` | 说明 |
-|---|---|---|
-| `uploadFromMemory(blob, relativePath)` | `null` | 上传内存内容并保存映射 |
-| `uploadFromLocal(relativePath)` | `null` | 上传 SDK 本地存储文件，类型按后缀推断 |
-| `downloadToMemory(relativePath)` | `Blob` | 按相对路径下载到内存 |
-| `downloadToLocal(relativePath)` | `null` | 按相对路径下载并写回 SDK 本地存储同一路径 |
-| `removeLocal(relativePath)` | `null` | 删除 SDK 本地存储文件，不删映射或 fp 文件 |
-| `removeUploadedFile(relativePath)` | `null` | 删除服务端映射与内存映射 |
-| `writeLocal(relativePath, blob)` | `null` | 写入 SDK 本地存储 |
-| `readLocal(relativePath)` | `Blob` | 读取 SDK 本地存储文件，不返回 `File` 句柄 |
-| `hasLocal(relativePath)` | `boolean` | SDK 本地存储文件是否存在 |
-| `createFolder(relativePath)` | `null` | 创建 SDK 本地存储目录 |
-| `removeFolder(relativePath)` | `null` | 删除 SDK 本地存储目录 |
-| `getFolder(relativePath)` | `boolean` | SDK 本地存储目录是否存在 |
-
-路径示例：`/A/B/C.png`；上传和下载使用同一相对路径。
-
-fp 上传结果用 fid 拼 CDN 前缀；fid 优先取响应头 `response-fid`，浏览器跨域读不到该头时从响应体 `url` 的 `/file/<fid>` 提取。两者都不存在时上传返回 `-207`。fp 请求使用 `credentials: 'omit'`，不依赖 Cookie。
+不要传 `Application.persistentDataPath`、设备绝对路径或其他宿主持久化目录。沙箱外的文件应先读成内存字节数组（`Blob`），再走内存接口。
 
 ## 错误码
 
@@ -448,12 +419,12 @@ fp 上传结果用 fid 拼 CDN 前缀；fid 优先取响应头 `response-fid`，
 | `-101` / `-102` | 宿主桥不可用 / 桥返回非法（含启动参数缺 token） |
 | `-110` | 阶段 id 非法或 `procedureName` 为空或纯空白 |
 | `-201` | 文件路径非法 |
-| `-202` | 文件映射不存在 |
+| `-202` | 云端文件不存在或尚未通过 SDK 上传 |
 | `-203` | 文件服务未就绪 |
 | `-204` | 上传未知错误 |
-| `-205` | 服务端映射响应非法 |
-| `-206` | fp 上传凭证缺失 |
-| `-207` | fp 上传失败 |
+| `-205` | 文件服务响应异常 |
+| `-206` | 文件上传凭证缺失 |
+| `-207` | 文件上传失败 |
 | `-208` | 文件超过类型大小上限 |
 | `-209` | 文件类型不支持 |
 | `-210` | 本地路径非法 |

@@ -464,9 +464,9 @@ mergeInto(LibraryManager.library, {
   createFolder__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
   removeFolder__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
   getFolder__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
-  freeDownloadBuffer__deps: ['_free'],
+  freeDownloadBuffer__deps: ['free'],
   $sendBridgeError__deps: ['$Send2Unity'],
-  $sendBlobPointer__deps: ['$Send2Unity', '$sendBridgeError', '_malloc', '_free'],
+  $sendBlobPointer__deps: ['$Send2Unity', '$sendBridgeError', 'malloc', 'free'],
   $tianmaPromise__deps: ['$isReady', '$Send2Unity', '$sendBridgeError'],
 
 });

@@ -1,0 +1,524 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using UnityEngine;
+
+/// <summary>
+/// 天马 H5 SDK 的 Unity WebGL 壳。
+/// 方法名与 `index.ts` 导出同名、首字母大写。
+/// </summary>
+public static partial class TianmaH5SDK
+{
+    // -----------------------------------------------------------------------
+    // Core
+    // -----------------------------------------------------------------------
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "init")]
+#endif
+    private static extern void NativeInit();
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "getGameId")]
+#endif
+    private static extern int NativeGetGameId();
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "getUid")]
+#endif
+    private static extern int NativeGetUid();
+
+    /// <summary>桥 / SDK 未就绪统一错误；参数为 SDKResult JSON</summary>
+    public static event Action<string> OnSDKBridgeError;
+
+    private static readonly Dictionary<string, Action<string>> Callbacks =
+        new Dictionary<string, Action<string>>();
+
+    /// <summary>初始化桥环境；游戏启动时调用一次</summary>
+    private static void Setup()
+    {
+        var target = GameObject.Find("TianmaH5SDKReceiver");
+        if (target == null) target = new GameObject("TianmaH5SDKReceiver");
+        if (target.GetComponent<TianmaH5SDKReceiver>() == null)
+            target.AddComponent<TianmaH5SDKReceiver>();
+        UnityEngine.Object.DontDestroyOnLoad(target);
+    }
+
+    /// <summary>启动校验；由业务按需手动调用，SDK 不会自动调用</summary>
+    public static void Init(Action<string> onResult)
+    {
+        Setup();
+        Set("init", onResult);
+        NativeInit();
+    }
+
+    /// <summary>作品 id；未就绪或读取失败返回 -1</summary>
+    public static int GetGameId() => NativeGetGameId();
+
+    /// <summary>当前用户 uid；未就绪或读取失败返回 -1</summary>
+    public static int GetUid() => NativeGetUid();
+
+    private static void Set(string method, Action<string> onResult)
+    {
+        if (onResult != null) Callbacks[method] = onResult;
+        else Callbacks.Remove(method);
+    }
+
+    internal static void Dispatch(string method, string result)
+    {
+        Action<string> callback;
+        if (Callbacks.TryGetValue(method, out callback))
+        {
+            Callbacks.Remove(method);
+            callback(result);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Play
+    // -----------------------------------------------------------------------
+
+    public const int PlayerProcedureMax = 999;
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "recordPlay")]
+#endif
+    private static extern void NativeRecordPlay(int procedureId, string procedureName);
+
+    public static void RecordPlay(int procedureId, string procedureName, Action<string> onResult)
+    {
+        Set("recordPlay", onResult);
+        NativeRecordPlay(procedureId, procedureName);
+    }
+
+    // -----------------------------------------------------------------------
+    // Mall
+    // -----------------------------------------------------------------------
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "getProducts")]
+#endif
+    private static extern void NativeGetProducts();
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "getExchangeCoins")]
+#endif
+    private static extern void NativeGetExchangeCoins();
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "getBalance")]
+#endif
+    private static extern void NativeGetBalance();
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "getPurchaseCounts")]
+#endif
+    private static extern void NativeGetPurchaseCounts();
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "isAlreadyBought")]
+#endif
+    private static extern void NativeIsAlreadyBought(string productId);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "isOnlyBuyOnce")]
+#endif
+    private static extern int NativeIsOnlyBuyOnce(string productJson);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "exchangeCoin")]
+#endif
+    private static extern void NativeExchangeCoin(int coinId, int count);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "buyGoods")]
+#endif
+    private static extern void NativeBuyGoods(int goodsId, int count);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "getPayOrderStatus")]
+#endif
+    private static extern void NativeGetPayOrderStatus(int orderId);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "openCharge")]
+#endif
+    private static extern void NativeOpenCharge(int amount);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "payProduct")]
+#endif
+    private static extern void NativePayProductWithDisplay(string productId, string name, string image);
+
+    public static void GetProducts(Action<string> onResult)
+    {
+        Set("getProducts", onResult);
+        NativeGetProducts();
+    }
+
+    public static void GetExchangeCoins(Action<string> onResult)
+    {
+        Set("getExchangeCoins", onResult);
+        NativeGetExchangeCoins();
+    }
+
+    public static void GetBalance(Action<string> onResult)
+    {
+        Set("getBalance", onResult);
+        NativeGetBalance();
+    }
+
+    public static void GetPurchaseCounts(Action<string> onResult)
+    {
+        Set("getPurchaseCounts", onResult);
+        NativeGetPurchaseCounts();
+    }
+
+    public static void IsAlreadyBought(string productId, Action<string> onResult)
+    {
+        Set("isAlreadyBought", onResult);
+        NativeIsAlreadyBought(productId);
+    }
+
+    public static bool IsOnlyBuyOnce(string productJson) =>
+        NativeIsOnlyBuyOnce(productJson) != 0;
+
+    public static void ExchangeCoin(int coinId, int count, Action<string> onResult)
+    {
+        Set("exchangeCoin", onResult);
+        NativeExchangeCoin(coinId, count);
+    }
+
+    public static void BuyGoods(int goodsId, int count, Action<string> onResult)
+    {
+        Set("buyGoods", onResult);
+        NativeBuyGoods(goodsId, count);
+    }
+
+    public static void GetPayOrderStatus(int orderId, Action<string> onResult)
+    {
+        Set("getPayOrderStatus", onResult);
+        NativeGetPayOrderStatus(orderId);
+    }
+
+    public static void OpenCharge(int amount, Action<string> onResult)
+    {
+        Set("openCharge", onResult);
+        NativeOpenCharge(amount);
+    }
+
+    public static void PayProduct(string productId, string name, string image, Action<string> onResult)
+    {
+        Set("payProduct", onResult);
+        NativePayProductWithDisplay(productId, name, image);
+    }
+
+    // -----------------------------------------------------------------------
+    // File
+    // -----------------------------------------------------------------------
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "uploadFromMemory")]
+#endif
+    private static extern void NativeUploadFromMemory(IntPtr content, int length, string relativePath);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "uploadFromLocal")]
+#endif
+    private static extern void NativeUploadFromLocal(string relativePath);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "downloadToMemory")]
+#endif
+    private static extern void NativeDownloadToMemory(string relativePath);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "freeDownloadBuffer")]
+#endif
+    private static extern void NativeFreeDownloadBuffer(IntPtr ptr);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "downloadToLocal")]
+#endif
+    private static extern void NativeDownloadToLocal(string relativePath);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "removeUploadedFile")]
+#endif
+    private static extern void NativeRemoveUploadedFile(string relativePath);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "removeLocal")]
+#endif
+    private static extern void NativeRemoveLocal(string relativePath);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "writeLocal")]
+#endif
+    private static extern void NativeWriteLocal(IntPtr content, int length, string relativePath);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "readLocal")]
+#endif
+    private static extern void NativeReadLocal(string relativePath);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "hasLocal")]
+#endif
+    private static extern void NativeHasLocal(string relativePath);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "createFolder")]
+#endif
+    private static extern void NativeCreateFolder(string relativePath);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "removeFolder")]
+#endif
+    private static extern void NativeRemoveFolder(string relativePath);
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "getFolder")]
+#endif
+    private static extern void NativeGetFolder(string relativePath);
+
+    public static void UploadFromMemory(byte[] content, string relativePath, Action<string> onResult)
+    {
+        Set("uploadFromMemory", onResult);
+        if (content == null)
+        {
+            Dispatch("uploadFromMemory", "{\"ok\":false,\"code\":-999,\"message\":\"content is null\"}");
+            return;
+        }
+        GCHandle handle = default(GCHandle);
+        try
+        {
+            handle = GCHandle.Alloc(content, GCHandleType.Pinned);
+            NativeUploadFromMemory(handle.AddrOfPinnedObject(), content.Length, relativePath);
+        }
+        catch (Exception error)
+        {
+            Dispatch(
+                "uploadFromMemory",
+                JsonUtility.ToJson(new SdkFailureResult
+                {
+                    ok = false,
+                    code = -999,
+                    message = error.Message,
+                })
+            );
+        }
+        finally
+        {
+            if (handle.IsAllocated) handle.Free();
+        }
+    }
+
+    public static void UploadFromLocal(string relativePath, Action<string> onResult)
+    {
+        Set("uploadFromLocal", onResult);
+        NativeUploadFromLocal(relativePath);
+    }
+
+    public delegate void DownloadMemoryHandler(byte[] data, int code, string message);
+
+    private static DownloadMemoryHandler _downloadMemory;
+    private static DownloadMemoryHandler _readLocal;
+
+    public static void DownloadToMemory(string relativePath, DownloadMemoryHandler onResult)
+    {
+        if (_downloadMemory != null)
+        {
+            onResult?.Invoke(null, -999, "已有下载进行中");
+            return;
+        }
+        _downloadMemory = onResult;
+        try
+        {
+            NativeDownloadToMemory(relativePath);
+        }
+        catch (Exception error)
+        {
+            _downloadMemory = null;
+            onResult?.Invoke(null, -999, error.Message);
+        }
+    }
+
+    public static void DownloadToLocal(string relativePath, Action<string> onResult)
+    {
+        Set("downloadToLocal", onResult);
+        NativeDownloadToLocal(relativePath);
+    }
+
+    public static void RemoveUploadedFile(string relativePath, Action<string> onResult)
+    {
+        Set("removeUploadedFile", onResult);
+        NativeRemoveUploadedFile(relativePath);
+    }
+
+    public static void RemoveLocal(string relativePath, Action<string> onResult)
+    {
+        Set("removeLocal", onResult);
+        NativeRemoveLocal(relativePath);
+    }
+
+    public static void WriteLocal(string relativePath, byte[] content, Action<string> onResult)
+    {
+        Set("writeLocal", onResult);
+        GCHandle handle = default(GCHandle);
+        try
+        {
+            handle = GCHandle.Alloc(content, GCHandleType.Pinned);
+            NativeWriteLocal(handle.AddrOfPinnedObject(), content.Length, relativePath);
+        }
+        catch (Exception error)
+        {
+            Dispatch(
+                "writeLocal",
+                JsonUtility.ToJson(new SdkFailureResult
+                {
+                    ok = false,
+                    code = -999,
+                    message = error.Message,
+                })
+            );
+        }
+        finally
+        {
+            if (handle.IsAllocated) handle.Free();
+        }
+    }
+
+    public static void ReadLocal(string relativePath, DownloadMemoryHandler onResult)
+    {
+        if (_readLocal != null)
+        {
+            onResult?.Invoke(null, -999, "已有读取进行中");
+            return;
+        }
+        _readLocal = onResult;
+        try
+        {
+            NativeReadLocal(relativePath);
+        }
+        catch (Exception error)
+        {
+            _readLocal = null;
+            onResult?.Invoke(null, -999, error.Message);
+        }
+    }
+
+    public static void HasLocal(string relativePath, Action<string> onResult)
+    {
+        Set("hasLocal", onResult);
+        NativeHasLocal(relativePath);
+    }
+
+    public static void CreateFolder(string relativePath, Action<string> onResult)
+    {
+        Set("createFolder", onResult);
+        NativeCreateFolder(relativePath);
+    }
+
+    public static void RemoveFolder(string relativePath, Action<string> onResult)
+    {
+        Set("removeFolder", onResult);
+        NativeRemoveFolder(relativePath);
+    }
+
+    public static void GetFolder(string relativePath, Action<string> onResult)
+    {
+        Set("getFolder", onResult);
+        NativeGetFolder(relativePath);
+    }
+
+    internal static void DispatchBridgeError(string resultJson)
+    {
+        Debug.LogError($"[TianmaH5SDK] bridge error: {resultJson}");
+        Callbacks.Clear();
+        _downloadMemory = null;
+        _readLocal = null;
+        OnSDKBridgeError?.Invoke(resultJson);
+    }
+
+    internal static void DispatchDownloadMemory(string resultJson)
+    {
+        DispatchMemoryResult(resultJson, ref _downloadMemory);
+    }
+
+    internal static void DispatchReadLocal(string resultJson)
+    {
+        DispatchMemoryResult(resultJson, ref _readLocal);
+    }
+
+    private static void DispatchMemoryResult(
+        string resultJson,
+        ref DownloadMemoryHandler callback
+    )
+    {
+        var result = JsonUtility.FromJson<DownloadMemoryResult>(resultJson);
+        var handler = callback;
+        callback = null;
+        if (result == null)
+        {
+            handler?.Invoke(null, -999, "文件结果解析失败");
+            return;
+        }
+        if (!result.ok || result.data == null)
+        {
+            handler?.Invoke(null, result.code, result.message);
+            return;
+        }
+        var ptr = result.data.ptr;
+        try
+        {
+            if (ptr < 0 || result.data.length < 0)
+            {
+                handler?.Invoke(null, -999, "文件结果非法");
+                return;
+            }
+            var data = new byte[result.data.length];
+            if (result.data.length > 0)
+            {
+                try
+                {
+                    Marshal.Copy(new IntPtr(ptr), data, 0, result.data.length);
+                }
+                catch (Exception error)
+                {
+                    handler?.Invoke(null, -999, error.Message);
+                    return;
+                }
+            }
+            handler?.Invoke(data, 0, string.Empty);
+        }
+        finally
+        {
+            if (ptr > 0) NativeFreeDownloadBuffer(new IntPtr(ptr));
+        }
+    }
+}
+
+[Serializable]
+internal class DownloadMemoryData
+{
+    public long ptr;
+    public int length;
+}
+
+[Serializable]
+internal class DownloadMemoryResult
+{
+    public bool ok;
+    public int code;
+    public string message;
+    public DownloadMemoryData data;
+}
+
+[Serializable]
+internal class SdkFailureResult
+{
+    public bool ok;
+    public int code;
+    public string message;
+}

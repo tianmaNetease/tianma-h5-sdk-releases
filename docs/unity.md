@@ -47,9 +47,29 @@ unity/
       └─ index.iife.js
    ```
 
-### 方式二：在线安装
+### 方式二：UPM 在线安装（Git URL）
 
-暂不提供：产物仓库只发布 zip，不提供 Git URL 或 scoped registry。请使用方式一的离线包。
+产物仓库根目录维护了一份最新的 UPM 包，Unity `Window → Package Manager → + → Add package from git URL...`
+填入：
+
+```text
+https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity
+```
+
+固定某个版本时，在 URL 后加该次 `release` 提交的 SHA：
+
+```text
+https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity#<commit-sha>
+```
+
+私有仓库需要先配置 Git 凭据，推荐 SSH（本机已把 key 加到 GitHub）：
+
+```text
+git@github.com:tianmaNetease/tianma-h5-sdk-releases.git?path=/unity
+```
+
+使用 HTTPS 时由 Git Credential Manager 提供凭据；UPM 不会弹登录框。
+安装后同样要把 `Runtime/Plugins/WebGL/index.iife.js` 复制到 WebGL 模板。
 
 ### 模板页面
 

@@ -1,83 +1,89 @@
 # 天马 H5 SDK
 
-App 内 WebView 使用的 H5 SDK，面向 Unity WebGL 与 H5 页面接入。
+版本：`1.0.0`
 
-## 最新版本
+这是一个私有产物仓库。本文说明如何获取访问权限、下载对应平台产物并放入工程；  
+SDK 能力、接口、流程与错误码见每个包内的 `README.md` 与 `SDK.md`。
 
-1.0.0
+## 1. 获取仓库访问
 
-## H5 页面
+仓库是私有的，下载 zip 或在线安装前需要：
 
-1. 从 `v1.0.0` Release 下载并解压 `h5.zip`
+- 让仓库管理员把你加为 collaborator（`Read` 权限即可下载）
+- Unity 在线安装还需要本机 Git 能访问私有仓库：
+  - 推荐 SSH：把公钥加到 GitHub，`ssh -T git@github.com` 能看到账号名
+  - 或 HTTPS：用 Git Credential Manager 保存 GitHub 凭据
+- 终端能成功 `git clone` 本仓库后，Unity Package Manager 才能读取
+
+## 2. 选择版本并下载
+
+每个版本对应一个 `v<version>` tag，三个平台的离线包在 GitHub Releases：
+
+```text
+https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases
+```
+
+| 平台 | 资产 | 用途 |
+|---|---|---|
+| H5 页面 | `h5.zip` | 无构建静态页面 |
+| npm | `npm.zip` | Vite / webpack / Rollup 工程 |
+| Unity WebGL | `unity.zip` | UPM 离线安装 |
+
+`unity/<version>/` 同时保留了解包后的 UPM 包，供在线安装使用。
+
+## 3. 放到工程
+
+### H5 页面
+
+1. 下载并解压 `h5.zip`
 2. 把 `index.iife.js` 放到页面可访问的静态目录
 3. 按包内 `README.md` 引入并初始化
 
-指定版本：下载对应版本 Release 里的 `h5.zip`。  
-完整接入、页面模板与特殊处理见包内 `README.md`；接口、流程与错误码见 `SDK.md`。
+### npm
 
-## npm
+1. 下载并解压 `npm.zip`，得到 `tianmanetease-tianma-h5-sdk-1.0.0.tgz`
+2. 在业务工程安装：
 
-从 Release 下载 `npm.zip`，解压得到 tgz 后本地安装：
+   ```bash
+   npm install ./tianmanetease-tianma-h5-sdk-1.0.0.tgz
+   ```
 
-```bash
-npm install ./tianmanetease-tianma-h5-sdk-1.0.0.tgz
-```
+3. 从包根导入：
 
-完整接入见包内 `README.md`；接口、流程与错误码见 `SDK.md`。
+   ```js
+   import { init } from '@tianmanetease/tianma-h5-sdk'
+   ```
 
-## Unity 包（UPM）
+### Unity WebGL
 
-离线安装：
-
-1. 从 `v1.0.0` Release 下载并解压 `unity.zip`
-2. Unity `Window → Package Manager → + → Add package from disk...`
-3. 选择解压目录里的 `package.json`
-
-在线安装（Git URL，按版本目录）：
+在线安装（私有仓库需先完成第 1 步的 Git 凭据配置）：
 
 ```text
 https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/1.0.0
 ```
 
-私有仓库需先配置 Git 凭据；推荐 SSH：
+离线安装：
 
-```text
-git@github.com:tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/1.0.0
-```
+1. 下载并解压 `unity.zip`
+2. Unity `Window → Package Manager → + → Add package from disk...`
+3. 选择解压目录里的 `package.json`
 
-安装其他版本时替换 URL 里的版本目录。
+安装后还需要把包内 `Runtime/Plugins/WebGL/index.iife.js` 复制到 WebGL 模板，并在模板页面加载 SDK；具体步骤见包内 `README.md`。
 
-完整接入、WebGL 模板与特殊处理见包内 `README.md`；接口、流程与错误码见 `SDK.md`。
+## 包内文档
 
-## 下载
+每个平台包内都有：
 
-各版本的三个平台压缩包在 GitHub Releases：
-
-```text
-https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases/tag/v1.0.0
-```
-
-| 平台 | 资产 |
-|---|---|
-| H5 页面 | `h5.zip` |
-| npm | `npm.zip` |
-| Unity WebGL | `unity.zip` |
-
-每个包内都带 `README.md`（平台接入）与 `SDK.md`（接口、流程与错误码）。
-
-## 版本列表
-
-| 版本 | 产物 |
-|---|---|
-| v1.0.0 | GitHub Release 资产 |
+- `README.md`：该平台的产物结构、安装、启动与特殊处理
+- `SDK.md`：初始化、文件服务、商城、错误码等完整能力说明
 
 ## 目录
 
 ```text
-unity/<版本>/          对应版本的 UPM 包（Git URL 在线安装）
-docs/                  各渠道 README + SDK.md
+docs/                  平台接入说明与 SDK.md
+unity/<版本>/          按版本存档的 UPM 包（在线安装）
 CHANGELOG.md           版本更新记录
 LICENSE                使用许可
 ```
 
-离线压缩包只在 GitHub Releases 的 `v<version>` tag 下，不进仓库目录。
+离线 zip 在 GitHub Releases 的 `v<version>` tag 下，不进仓库目录。

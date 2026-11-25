@@ -52,10 +52,10 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity
 git@github.com:tianmaNetease/tianma-h5-sdk-releases.git?path=/unity
 ```
 
-指定版本（提交 SHA）：
+指定版本（release tag，每次上传自动创建；也可用提交 SHA）：
 
 ```text
-https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity#<commit-sha>
+https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity#v1.0.0
 ```
 
 完整接入、WebGL 模板与特殊处理见包内 `README.md`；接口、流程与错误码见 `SDK.md`。

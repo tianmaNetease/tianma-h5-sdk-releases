@@ -56,11 +56,13 @@ unity/
 https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity
 ```
 
-固定某个版本时，在 URL 后加该次 `release` 提交的 SHA：
+固定某个版本时，在 URL 后加 release tag（每次上传自动创建）：
 
 ```text
-https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity#<commit-sha>
+https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity#v1.0.0
 ```
+
+也可以用具体提交的 SHA：`?path=/unity#<commit-sha>`。
 
 私有仓库需要先配置 Git 凭据，推荐 SSH（本机已把 key 加到 GitHub）：
 

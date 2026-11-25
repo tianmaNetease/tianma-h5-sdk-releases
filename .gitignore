@@ -1,0 +1,7 @@
+# 版本 zip 只走 GitHub Release，不进仓库
+*.zip
+releases/
+.DS_Store
+Thumbs.db
+*.log
+*.tmp

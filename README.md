@@ -87,11 +87,10 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases/tag/v1.0.0
 ## 目录
 
 ```text
-releases/<版本>/       h5.zip / npm.zip / unity.zip
 unity/<版本>/          对应版本的 UPM 包（Git URL 在线安装）
 docs/                  各渠道 README + SDK.md
 CHANGELOG.md           版本更新记录
 LICENSE                使用许可
 ```
 
-同一版本压缩包也在 GitHub Releases 的 `v<version>` tag 下。
+离线压缩包只在 GitHub Releases 的 `v<version>` tag 下，不进仓库目录。

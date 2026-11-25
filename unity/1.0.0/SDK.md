@@ -3,7 +3,7 @@
 版本：`1.0.0`
 
 本文件按 `src/scripts/index.ts` 的对外导出顺序组织，描述所有接入方式共用的能力。  
-各平台的文件位置、引入方式和启动流程见同目录 `README.md`。
+各平台的文件位置、引入方式和启动流程见包内 `README.md` 或产物仓库 `docs/<platform>.md`。
 
 ## 运行环境
 
@@ -194,6 +194,10 @@ const coins = await getExchangeCoins()
 const once = isOnlyBuyOnce(product)
 const bought = await isAlreadyBought(product.productId)
 const counts = await getPurchaseCounts()
+
+if (once.ok && once.data) {
+  // 一次性商品
+}
 ```
 
 - `isOnlyBuyOnce(product)`：`payType === 1` 为一次性商品，入参是商品对象
@@ -340,7 +344,7 @@ const result = await payProduct(
 | `getBalance()` | `{ coin, tianma }` | 作品币 + 金马尼余额 |
 | `getPurchaseCounts()` | `MallPurchaseCounts` | 按 `productId` 统计购买次数 |
 | `isAlreadyBought(productId)` | `boolean` | 是否购买过 |
-| `isOnlyBuyOnce(product)` | `boolean` | 是否一次性商品，入参是商品对象 |
+| `isOnlyBuyOnce(product)` | `SDKResult<boolean>` | 是否一次性商品，入参是商品对象 |
 
 #### 动作
 

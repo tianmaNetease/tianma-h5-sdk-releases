@@ -137,7 +137,7 @@ Native 返回值约定：
 `IsAlreadyBought` 需要网络查询，因此是异步 `void` + 回调。
 
 模板页面已经调用 `window.TianmaH5SDK.init(...)` 时，不要再调用 C# 的 `TianmaH5SDK.Init(...)`，否则会重复触发页面级 `init`。  
-此时只需保证启动场景里存在 `TianmaH5SDKReceiver`（挂到常驻 GameObject 上），C# 回调才能收到结果。
+此时需要自行创建名字精确为 `TianmaH5SDKReceiver` 的常驻 GameObject 并挂上 `TianmaH5SDKReceiver` 组件；jslib 按这个名字回传结果，名字不一致会静默收不到回调。
 
 页面没有提前初始化时，才调用 `TianmaH5SDK.Init(...)`：它会创建 `TianmaH5SDKReceiver` 并触发页面级 `init`。
 
@@ -242,6 +242,8 @@ UNITY_WEBGL && !UNITY_EDITOR
 编辑器里不要依赖 native 接口：非 WebGL / 编辑器下所有 Native 方法都是空实现，
 只保证编译通过，不会触发 C# 回调。  
 `DllImport` 已经用条件编译包裹，非 WebGL 分支提供同签名空实现。
+
+注意：编辑器下首次调用 `DownloadToMemory` / `ReadLocal` 会占住句柄但不会回调，之后的调用会返回 `-999 已有下载进行中`；编辑器调试时跳过这两个接口。
 
 ## 边界
 

@@ -56,12 +56,6 @@ unity/
 https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/1.0.0
 ```
 
-可以再叠加 release tag 固定提交（每次上传自动创建）：
-
-```text
-https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/1.0.0#v1.0.0
-```
-
 安装其他版本时把 URL 里的版本号换成对应目录名。
 
 私有仓库需要先配置 Git 凭据，推荐 SSH（本机已把 key 加到 GitHub）：

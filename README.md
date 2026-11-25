@@ -52,12 +52,6 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/1.0.0
 git@github.com:tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/1.0.0
 ```
 
-可叠加 release tag 固定提交（每次上传自动创建）：
-
-```text
-https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/1.0.0#v1.0.0
-```
-
 安装其他版本时替换 URL 里的版本目录。
 
 完整接入、WebGL 模板与特殊处理见包内 `README.md`；接口、流程与错误码见 `SDK.md`。

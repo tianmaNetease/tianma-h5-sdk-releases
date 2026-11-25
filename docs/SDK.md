@@ -368,7 +368,8 @@ const result = await payProduct(
 ```text
 业务内存 bytes
        ↕
-SDK OPFS 沙箱
+SDK 本地沙箱
+（优先 OPFS，回退 IndexedDB）
        ↕
 filepick 远端文件服务器
        ↕
@@ -377,13 +378,15 @@ SDK Server 文件映射
 
 ### SDK 沙箱
 
-`local` 只指 SDK 自己管理的 OPFS 沙箱：
+`local` 只指 SDK 自己管理的本地沙箱（优先 OPFS，不支持时回退 IndexedDB）：
 
 ```text
 tianma/{gameId}/AssetCache
 ```
 
 它不是操作系统目录，也不是宿主或引擎的持久化目录。
+
+同一环境只会使用一种后端：有 OPFS 用 OPFS，没有则用 IndexedDB；两者都不可用时本地接口返回 `-213`。OPFS 与 IndexedDB 的数据不互通，OPFS 旧文件不会自动迁移到 IndexedDB；两者都可能被 WebView 清理，不能当作永久存储。
 
 文件位置决定使用哪组接口：
 
@@ -407,7 +410,7 @@ fp / SDK 沙箱 → downloadToMemory / readLocal → bytes / Blob → 业务写�
 
 原因：
 
-- OPFS 按浏览器 origin 隔离，不同页面不共享
+- 浏览器本地存储（OPFS / IndexedDB）按 origin 隔离，不同页面不共享
 - 宿主 / 引擎的持久化目录与浏览器沙箱不互通
 - SDK 不暴露绝对路径，避免平台差异、路径穿越和权限问题
 - 内存接口是唯一通用的字节通道
@@ -420,19 +423,21 @@ fp / SDK 沙箱 → downloadToMemory / readLocal → bytes / Blob → 业务写�
 | API | 返回 `data` | 说明 |
 |---|---|---|
 | `uploadFromMemory(blob, relativePath)` | `null` | 上传内存内容并保存映射 |
-| `uploadFromLocal(relativePath)` | `null` | 上传 SDK OPFS 文件，类型按后缀推断 |
+| `uploadFromLocal(relativePath)` | `null` | 上传 SDK 本地存储文件，类型按后缀推断 |
 | `downloadToMemory(relativePath)` | `Blob` | 按相对路径下载到内存 |
-| `downloadToLocal(relativePath)` | `null` | 按相对路径下载并写回 SDK OPFS 同一路径 |
-| `removeLocal(relativePath)` | `null` | 删除 SDK OPFS 文件，不删映射或 fp 文件 |
+| `downloadToLocal(relativePath)` | `null` | 按相对路径下载并写回 SDK 本地存储同一路径 |
+| `removeLocal(relativePath)` | `null` | 删除 SDK 本地存储文件，不删映射或 fp 文件 |
 | `removeUploadedFile(relativePath)` | `null` | 删除服务端映射与内存映射 |
-| `writeLocal(relativePath, blob)` | `null` | 写入 SDK OPFS |
-| `readLocal(relativePath)` | `Blob` | 读取 SDK OPFS 文件 |
-| `hasLocal(relativePath)` | `boolean` | SDK OPFS 文件是否存在 |
-| `createFolder(relativePath)` | `null` | 创建 SDK OPFS 目录 |
-| `removeFolder(relativePath)` | `null` | 删除 SDK OPFS 目录 |
-| `getFolder(relativePath)` | `boolean` | SDK OPFS 目录是否存在 |
+| `writeLocal(relativePath, blob)` | `null` | 写入 SDK 本地存储 |
+| `readLocal(relativePath)` | `Blob` | 读取 SDK 本地存储文件，不返回 `File` 句柄 |
+| `hasLocal(relativePath)` | `boolean` | SDK 本地存储文件是否存在 |
+| `createFolder(relativePath)` | `null` | 创建 SDK 本地存储目录 |
+| `removeFolder(relativePath)` | `null` | 删除 SDK 本地存储目录 |
+| `getFolder(relativePath)` | `boolean` | SDK 本地存储目录是否存在 |
 
 路径示例：`/A/B/C.png`；上传和下载使用同一相对路径。
+
+fp 上传结果用 fid 拼 CDN 前缀；fid 优先取响应头 `response-fid`，浏览器跨域读不到该头时从响应体 `url` 的 `/file/<fid>` 提取。两者都不存在时上传返回 `-207`。fp 请求使用 `credentials: 'omit'`，不依赖 Cookie。
 
 ## 错误码
 
@@ -454,7 +459,7 @@ fp / SDK 沙箱 → downloadToMemory / readLocal → bytes / Blob → 业务写�
 | `-210` | 本地路径非法 |
 | `-211` | 本地文件/目录不存在 |
 | `-212` | 本地写入失败 |
-| `-213` | OPFS 不可用 |
+| `-213` | 本地存储不可用（OPFS 与 IndexedDB 都不可用） |
 | `-301` | 商品不存在 |
 | `-302` | 已有购买或充值流程进行中 |
 | `-304` | 用户取消 |

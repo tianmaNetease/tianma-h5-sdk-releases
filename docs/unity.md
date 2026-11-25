@@ -145,7 +145,7 @@ Native 返回值约定：
 
 ### 文件路径
 
-`ReadLocal`、`UploadFromLocal`、`DownloadToLocal` 只接受 SDK OPFS 沙箱内的相对路径：
+`ReadLocal`、`UploadFromLocal`、`DownloadToLocal` 只接受 SDK 本地沙箱（优先 OPFS，回退 IndexedDB）内的相对路径：
 
 ```text
 tianma/{gameId}/AssetCache
@@ -157,11 +157,11 @@ tianma/{gameId}/AssetCache
 |---|---|
 | Unity 持久化目录文件上传 | `File.ReadAllBytes` → `UploadFromMemory` |
 | 下载后写入 Unity 文件 | `DownloadToMemory` / `ReadLocal` → `byte[]` → `File.WriteAllBytes` |
-| 已写入 SDK OPFS 的文件 | `UploadFromLocal` / `ReadLocal` |
+| 已写入 SDK 本地存储的文件 | `UploadFromLocal` / `ReadLocal` |
 
 原因：
 
-- SDK OPFS 按浏览器 origin 隔离，Unity 的持久化目录是 Emscripten FS / IDBFS，两者不互通
+- SDK 本地存储（OPFS / IndexedDB）按浏览器 origin 隔离，Unity 的持久化目录是 Emscripten FS / IDBFS，两者不互通
 - SDK 不把绝对路径暴露给 H5，避免平台差异、路径穿越和权限问题
 - 内存字节接口是唯一同时适用于 Unity 与 H5 的通道，文件会整体进入内存，不支持流式传输
 
@@ -249,5 +249,5 @@ UNITY_WEBGL && !UNITY_EDITOR
 
 - Unity 侧只负责启动、指针封装和回调分发
 - 业务语义、参数、返回结构、错误码都在 [`SDK.md`](SDK.md)
-- 文件系统边界：`local` 仅是 SDK OPFS，Unity 文件通过内存字节交换
+- 文件系统边界：`local` 仅是 SDK 本地存储（OPFS / IndexedDB），Unity 文件通过内存字节交换
 - 不新增 Unity 专属业务接口；新接口按 `index.ts` 同名映射

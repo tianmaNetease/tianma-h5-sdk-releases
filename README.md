@@ -23,13 +23,6 @@ App 内 WebView 使用的 H5 SDK，面向 Unity WebGL 与 H5 页面接入。
 npm install ./tianmanetease-tianma-h5-sdk-1.0.0.tgz
 ```
 
-产物仓库为私有，未发布公共 npm。发布到私有 registry（如 GitHub Packages）并配置 `.npmrc` 后：
-
-```bash
-npm install @tianmanetease/tianma-h5-sdk            # 最新版本
-npm install @tianmanetease/tianma-h5-sdk@<version>  # 指定版本
-```
-
 完整接入见包内 `README.md`；接口、流程与错误码见 `SDK.md`。
 
 ## Unity 包（UPM）

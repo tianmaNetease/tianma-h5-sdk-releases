@@ -26,24 +26,10 @@ npm/
 
 ## 安装
 
-包名：`@tianmanetease/tianma-h5-sdk`。产物仓库是私有的，暂不发布公共 npm。
-
-本地 tgz 安装：
+包名：`@tianmanetease/tianma-h5-sdk`。产物仓库是私有的，包随构建产物分发，使用本地 tgz 安装：
 
 ```bash
 npm install ./tianmanetease-tianma-h5-sdk-1.0.0.tgz
-```
-
-发布到私有 registry（如 GitHub Packages）后，在业务工程配置 `.npmrc` 再在线安装：
-
-```text
-@tianmanetease:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
-```
-
-```bash
-npm install @tianmanetease/tianma-h5-sdk
-npm install @tianmanetease/tianma-h5-sdk@1.0.0
 ```
 
 

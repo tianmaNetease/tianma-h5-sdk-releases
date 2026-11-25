@@ -82,7 +82,12 @@ type SDKResult<T> =
 | 从 `childrenList` 找子商品 | `child.id` 匹配子商品的 `product.id` |
 | `exchangeCoin(coinId, count)` | 档位 `coin.id` |
 
-- 打包商品只是下单壳，不提供已购 / 限购 / 次数等业务功能；查询必须遍历子商品，见方式一第 3 步
+> **复合礼包规则（重点）**
+>
+> - 复合礼包整体只能购买一次；购买前只需校验复合礼包自身已购，子商品已购不拦截。
+> - 复合礼包购买成功时，返回结果与购买次数查询都会同时包含复合礼包和子商品。
+> - **如果复合礼包里包含已经购买过的一次性限购子商品，服务端不会再次下发该子商品的购买记录**；
+>   因此本次购买返回和 `getPurchaseCounts()` 都不会包含该子商品记录，但复合礼包自身记录仍会返回。
 - `getExchangeCoins()` 是兑换档位查询接口；`exchangeCoin()` 才是执行兑换
 
 ### 数据结构
@@ -156,6 +161,9 @@ payProduct(
 Record<string, number> // productId → 购买次数
 ```
 
+- `payProduct` / `buyGoods`：复合礼包会同时返回复合礼包与命中子商品的次数
+- `getPurchaseCounts()`：服务端会同时下发复合礼包与子商品验证码，两者都会返回
+
 ### 方式一：自己接入
 
 #### 1. 查询商品
@@ -190,28 +198,23 @@ const counts = await getPurchaseCounts()
 
 - `isOnlyBuyOnce(product)`：`payType === 1` 为一次性商品，入参是商品对象
 - `isAlreadyBought(productId)`：内部拉已购验证码并比对
-- `getPurchaseCounts()`：返回 `{ [productId]: 购买次数 }`
+- `getPurchaseCounts()`：返回 `{ [productId]: 购买次数 }`；复合礼包与子商品都会返回
 - 一次性商品已购时不要再次购买
 
-打包商品必须遍历子商品：
+复合礼包整体只能购买一次，只需校验复合礼包自身：
 
 ```js
-for (const child of product.childrenList) {
-    const childProduct = products.data.find((item) => item.id === child.id)
-    if (!childProduct) continue
-
-    const childOnce = isOnlyBuyOnce(childProduct)
-    const childBought = await isAlreadyBought(childProduct.productId)
-    if (childOnce && childBought.ok && childBought.data) {
-        // 限购子商品已购，整单不可购买
-        return
-    }
+const bundleBought = await isAlreadyBought(product.productId)
+if (bundleBought.ok && bundleBought.data) {
+    // 复合礼包已购，整单不可购买
+    return
 }
 ```
 
-- 打包商品本身不提供已购 / 限购 / 次数查询
-- 任一次数限制子商品已购，整单不可购买
-- `getPurchaseCounts()` 也只返回子商品的次数，不聚合到打包商品
+- 复合礼包整体只允许购买一次
+- **子商品是否已购不拦截本次购买**；复合礼包未买过就可以买
+- **复合礼包里包含已购买过的一次性限购子商品时，服务端不会再次下发该子商品的购买记录**；购买返回和 `getPurchaseCounts()` 都不会包含该子商品，但购买仍然成功
+- 购买结果与 `getPurchaseCounts()` 都同时包含复合礼包和命中的子商品次数
 
 #### 4. 判断是否需要兑换或充值
 
@@ -308,7 +311,7 @@ const result = await payProduct(
 1. 调用 `getProducts()`，按 `productId` 精确匹配商品；未命中返回 `-301`
 2. 调用 `getBalance()` 查作品币 + 金马尼
 3. 按 `orientationMode` 打开 SDK 购买页
-4. 玩家确认后校验一次性 / 打包商品子项限购
+4. 玩家确认后校验复合礼包整体是否已购
 5. 作品币足够：直接 `buyGoods`
 6. 作品币不足、玩家选择用金马尼兑换作品币：`getExchangeCoins` 取 `canBuyMultiple === 1` 档位 → `exchangeCoin` → `getPayOrderStatus` 轮询 → `buyGoods`
 7. 金马尼也不足：`openCharge` 购买金马尼 → 刷新余额 → 保留购买页 → 玩家再次确认
@@ -447,7 +450,7 @@ Unity 文件和 SDK OPFS 属于两套文件系统，统一走内存接口：
 | `-301` | 商品不存在 |
 | `-302` | 已有购买或充值流程进行中 |
 | `-304` | 用户取消 |
-| `-305` | 一次性商品或限购子商品已购 |
+| `-305` | 一次性商品或复合礼包已购 |
 | `-306` | 档位未就绪 |
 | `-307` | 兑换未知异常 |
 | `-308` | 订单校验失败 |

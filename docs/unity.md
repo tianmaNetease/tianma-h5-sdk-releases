@@ -31,41 +31,20 @@ unity/
 - `TianmaH5SDKReceiver.cs`：接收 jslib 结果，按方法名分发回业务回调
 - `SDK.md`：H5 接口、参数、返回对象、文件服务、商城和错误码
 
+## 入口
+
+Unity 侧只通过 `TianmaH5SDK` 静态门面接入；不要直接调用 `TianmaH5SDKReceiver`、jslib 内部函数或 `window.TianmaH5SDK` 的内部接口。
+
 ## 接入
 
-### 方式一：UPM 离线包
-
-1. 解压 `unity.zip` 到任意目录
-2. Unity 打开 `Window → Package Manager`
-3. 点 `+` → `Add package from disk...`
-4. 选择解压目录里的 `package.json`
-5. 把 `Runtime/Plugins/WebGL/index.iife.js` 复制到 WebGL 模板目录，例如：
-
-   ```text
-   WebGLTemplates/YourTemplate/
-   └─ TianmaH5SDK/
-      └─ index.iife.js
-   ```
-
-### 方式二：UPM 在线安装（Git URL）
-
-产物仓库按版本存档 UPM 包（`unity/<version>/`），Unity `Window → Package Manager →
-+ → Add package from git URL...` 填入：
+安装见发行仓库根 `README.md`（离线 `unity.zip` 或 UPM Git URL）。  
+安装后把 `Runtime/Plugins/WebGL/index.iife.js` 复制到 WebGL 模板目录，例如：
 
 ```text
-https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/1.0.0
+WebGLTemplates/YourTemplate/
+└─ TianmaH5SDK/
+   └─ index.iife.js
 ```
-
-安装其他版本时把 URL 里的版本号换成对应目录名。
-
-私有仓库需要先配置 Git 凭据，推荐 SSH（本机已把 key 加到 GitHub）：
-
-```text
-git@github.com:tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/1.0.0
-```
-
-使用 HTTPS 时由 Git Credential Manager 提供凭据；UPM 不会弹登录框。
-安装后同样要把 `Runtime/Plugins/WebGL/index.iife.js` 复制到 WebGL 模板。
 
 ### 模板页面
 
@@ -142,13 +121,25 @@ C# 业务
 
 `TianmaH5SDK` 包含：
 
-- `Init(Action<string> onResult)`：由业务手动调用，内部创建 `TianmaH5SDKReceiver` 并触发 SDK 启动校验
+- `Init(Action<string> onResult)`：页面未提前初始化时调用，内部创建 `TianmaH5SDKReceiver` 并触发页面级 `init`；页面已经 `init` 时不要调用
+- `Clean()`：清空所有未完成回调与下载 / 读取句柄；`Init` 会自动调用，重新初始化前也可手动调用
 - `GetGameId()` / `GetUid()`：同步返回数字，未就绪或失败返回 `-1`
 - `IsOnlyBuyOnce(productJson)`：同步返回 `bool`
 - 其余接口：与 `index.ts` 同名、首字母大写，通过 `Action<string> onResult` 返回 `SDKResult` JSON
 
-页面已经完成 `init` 时，C# 仍需要调用一次 `TianmaH5SDK.Init(...)` 来创建 Receiver，或者由业务自行保证 `TianmaH5SDKReceiver` 已存在。  
-不需要重新登录时，不要重复调用页面级 `init`。
+Native 返回值约定：
+
+| 类型 | DllImport 签名 | 说明 |
+|---|---|---|
+| 同步 getter / 纯计算 | 返回 `int`，jslib 直接给结果 | `GetGameId` / `GetUid`（失败 `-1`）、`IsOnlyBuyOnce`（`0/1`） |
+| 异步接口 | `void` + `Send2Unity('OnXxx', json)` 回调 | 登录、商城、文件、充值等所有需要等待结果的接口 |
+
+`IsAlreadyBought` 需要网络查询，因此是异步 `void` + 回调。
+
+模板页面已经调用 `window.TianmaH5SDK.init(...)` 时，不要再调用 C# 的 `TianmaH5SDK.Init(...)`，否则会重复触发页面级 `init`。  
+此时只需保证启动场景里存在 `TianmaH5SDKReceiver`（挂到常驻 GameObject 上），C# 回调才能收到结果。
+
+页面没有提前初始化时，才调用 `TianmaH5SDK.Init(...)`：它会创建 `TianmaH5SDKReceiver` 并触发页面级 `init`。
 
 ## Unity 特殊处理
 
@@ -160,7 +151,7 @@ C# 业务
 tianma/{gameId}/AssetCache
 ```
 
-不是 `Application.persistentDataPath`。Unity 自己的文件请读写字节后走内存接口：
+不是 `Application.persistentDataPath`，也不要把绝对路径传给 jslib。Unity 自己的文件请读写字节后走内存接口：
 
 | Unity 文件来源 | 方案 |
 |---|---|
@@ -173,9 +164,6 @@ tianma/{gameId}/AssetCache
 - SDK OPFS 按浏览器 origin 隔离，Unity 的持久化目录是 Emscripten FS / IDBFS，两者不互通
 - SDK 不把绝对路径暴露给 H5，避免平台差异、路径穿越和权限问题
 - 内存字节接口是唯一同时适用于 Unity 与 H5 的通道，文件会整体进入内存，不支持流式传输
-
-`ReadLocal`、`UploadFromLocal`、`DownloadToLocal` 只能传 SDK 沙箱内的相对路径；  
-`Application.persistentDataPath` 或其他绝对路径必须先由 C# 读成 `byte[]`，再走 `UploadFromMemory` / `DownloadToMemory`，不要把路径直接传给 jslib。
 
 ### 字节数组与指针
 

@@ -50,9 +50,18 @@ public static partial class TianmaH5SDK
         UnityEngine.Object.DontDestroyOnLoad(target);
     }
 
+    /// <summary>清理未完成的回调和下载/读取句柄；Init 时自动调用，重新初始化前也可手动调用</summary>
+    public static void Clean()
+    {
+        Callbacks.Clear();
+        _downloadMemory = null;
+        _readLocal = null;
+    }
+
     /// <summary>启动校验；由业务按需手动调用，SDK 不会自动调用</summary>
     public static void Init(Action<string> onResult)
     {
+        Clean();
         Setup();
         Set("init", onResult);
         NativeInit();
@@ -491,9 +500,7 @@ public static partial class TianmaH5SDK
     internal static void DispatchBridgeError(string resultJson)
     {
         Debug.LogError($"[TianmaH5SDK] bridge error: {resultJson}");
-        Callbacks.Clear();
-        _downloadMemory = null;
-        _readLocal = null;
+        Clean();
         OnSDKBridgeError?.Invoke(resultJson);
     }
 

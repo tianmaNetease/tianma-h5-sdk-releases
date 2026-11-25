@@ -422,7 +422,7 @@ fp / SDK 沙箱 → downloadToMemory / readLocal → bytes / Blob → 业务写�
 | `removeLocal(relativePath)` | `null` | 删除 SDK OPFS 文件，不删映射或 fp 文件 |
 | `removeUploadedFile(relativePath)` | `null` | 删除服务端映射与内存映射 |
 | `writeLocal(relativePath, blob)` | `null` | 写入 SDK OPFS |
-| `readLocal(relativePath)` | `File` | 读取 SDK OPFS 文件 |
+| `readLocal(relativePath)` | `Blob` | 读取 SDK OPFS 文件 |
 | `hasLocal(relativePath)` | `boolean` | SDK OPFS 文件是否存在 |
 | `createFolder(relativePath)` | `null` | 创建 SDK OPFS 目录 |
 | `removeFolder(relativePath)` | `null` | 删除 SDK OPFS 目录 |

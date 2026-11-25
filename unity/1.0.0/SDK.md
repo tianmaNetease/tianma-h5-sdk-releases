@@ -368,7 +368,7 @@ const result = await payProduct(
 | 文件位置 | 说明 | 使用接口 |
 |---|---|---|
 | 内存 | 业务自己持有的字节数组 | `uploadFromMemory` / `downloadToMemory` |
-| SDK 本地沙箱 | SDK 管理的相对路径空间 | `uploadFromLocal` / `downloadToLocal` / `readLocal` / `writeLocal` / `hasLocal` / `removeLocal` / 目录接口 |
+| SDK 本地沙箱 | SDK 管理的相对路径空间 | `uploadFromLocal` / `downloadToLocal` / `readLocal` / `writeLocal` / `hasLocal` / `removeLocal` / `createFolder` / `removeFolder` / `getFolder` |
 
 ### 上传 / 下载
 
@@ -398,7 +398,7 @@ const result = await payProduct(
 tianma/{gameId}/AssetCache
 ```
 
-它不是操作系统目录，也不是宿主或引擎的持久化目录。SDK 会自动选择浏览器本地存储；两者都不可用时本地接口返回 `-213`。沙箱不是永久存储，WebView 清理缓存时可能被删除。
+它不是操作系统目录，也不是宿主或引擎的持久化目录。SDK 会自动选择浏览器本地存储；两者都不可用时本地接口返回 `-213`。沙箱不是永久存储，运行环境清理缓存时可能被删除。
 
 ### 路径
 
@@ -408,7 +408,7 @@ tianma/{gameId}/AssetCache
 /A/B/C.png
 ```
 
-不要传 `Application.persistentDataPath`、设备绝对路径或其他宿主持久化目录。沙箱外的文件应先读成内存字节数组（`Blob`），再走内存接口。
+不要传设备绝对路径、宿主持久化目录或其他沙箱外路径。沙箱外的文件应先读成内存字节数组（`Blob`），再走内存接口。
 
 ## 错误码
 

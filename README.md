@@ -17,7 +17,7 @@ SDK 能力、接口、流程与错误码见每个包内的 `README.md` 与 `SDK.
 
 ## 2. 选择版本并下载
 
-每个版本对应一个 `v<version>` tag，三个平台的离线包在 GitHub Releases：
+每个版本对应一个 `v<version>` tag（当前版本为 `v1.0.0`），三个平台的离线包在 GitHub Releases：
 
 ```text
 https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases
@@ -86,4 +86,4 @@ CHANGELOG.md           版本更新记录
 LICENSE                使用许可
 ```
 
-离线 zip 在 GitHub Releases 的 `v<version>` tag 下，不进仓库目录。
+离线 zip 只作为 GitHub Release 资产上传（当前版本在 `v1.0.0`），不进入仓库目录。

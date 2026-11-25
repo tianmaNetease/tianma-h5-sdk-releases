@@ -14,7 +14,7 @@ npm/
 ├─ README.md        平台接入说明
 ├─ SDK.md           SDK 功能说明
 ├─ LICENSE
-├─ tianma-h5-sdk-1.0.0.tgz
+├─ tianmanetease-tianma-h5-sdk-1.0.0.tgz
 └─ sample/          有构建工程的接入示例
 ```
 
@@ -26,17 +26,31 @@ npm/
 
 ## 安装
 
-使用本地 tgz 安装：
+包名：`@tianmanetease/tianma-h5-sdk`。产物仓库是私有的，暂不发布公共 npm。
+
+本地 tgz 安装：
 
 ```bash
-npm install ./tianma-h5-sdk-1.0.0.tgz
+npm install ./tianmanetease-tianma-h5-sdk-1.0.0.tgz
+```
+
+发布到私有 registry（如 GitHub Packages）后，在业务工程配置 `.npmrc` 再在线安装：
+
+```text
+@tianmanetease:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+```
+
+```bash
+npm install @tianmanetease/tianma-h5-sdk
+npm install @tianmanetease/tianma-h5-sdk@1.0.0
 ```
 
 
 ## 使用流程
 
 ```js
-import { init, getGameId, getUid, writeLocal, uploadFromLocal, getProducts, payProduct } from 'tianma-h5-sdk'
+import { init, getGameId, getUid, writeLocal, uploadFromLocal, getProducts, payProduct } from '@tianmanetease/tianma-h5-sdk'
 
 await new Promise((resolve) => {
   init((result) => {

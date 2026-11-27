@@ -26,7 +26,7 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases
 | 平台 | 资产 | 用途 |
 |---|---|---|
 | H5 页面 | `h5.zip` | 无构建静态页面 |
-| npm | `npm.zip` | Vite / webpack / Rollup 工程 |
+| npm | `tianmanetease-tianma-h5-sdk-release-1.0.0.tgz` | Vite / webpack / Rollup 工程 |
 | Unity WebGL | `unity.zip` | UPM 离线安装 |
 
 `unity/<version>/` 同时保留了解包后的 UPM 包，供在线安装使用。
@@ -41,7 +41,7 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases
 
 ### npm
 
-1. 下载并解压 `npm.zip`，得到 `tianmanetease-tianma-h5-sdk-release-1.0.0.tgz`
+1. 下载 `tianmanetease-tianma-h5-sdk-release-1.0.0.tgz`，直接本地安装
 2. 在业务工程安装：
 
    ```bash

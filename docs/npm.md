@@ -8,7 +8,7 @@
 ## 引入
 
 ```js
-import { init } from '@tianmanetease/tianma-h5-sdk'
+import { init } from '@tianmanetease/tianma-h5-sdk-release'
 
 init((result) => {
   if (result.ok) startGame()
@@ -18,7 +18,7 @@ init((result) => {
 
 约束：
 
-- 只开包根入口，不支持 `@tianmanetease/tianma-h5-sdk/xxx` 深导入
+- 只开包根入口，不支持 `@tianmanetease/tianma-h5-sdk-release/xxx` 深导入
 - ESM only：`require()` 不可用，请使用 `import`
 - 只能在 App 内 WebView 运行；普通浏览器没有宿主桥，`init` 会失败并弹窗
 - 成功与失败都会回调，必须判断 `result.ok === true` 后再启动业务

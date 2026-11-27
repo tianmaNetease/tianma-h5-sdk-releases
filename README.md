@@ -41,17 +41,17 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases
 
 ### npm
 
-1. 下载并解压 `npm.zip`，得到 `tianmanetease-tianma-h5-sdk-1.0.0.tgz`
+1. 下载并解压 `npm.zip`，得到 `tianmanetease-tianma-h5-sdk-release-1.0.0.tgz`
 2. 在业务工程安装：
 
    ```bash
-   npm install ./tianmanetease-tianma-h5-sdk-1.0.0.tgz
+   npm install ./tianmanetease-tianma-h5-sdk-release-1.0.0.tgz
    ```
 
 3. 从包根导入：
 
    ```js
-   import { init } from '@tianmanetease/tianma-h5-sdk'
+   import { init } from '@tianmanetease/tianma-h5-sdk-release'
    ```
 
 ### Unity WebGL

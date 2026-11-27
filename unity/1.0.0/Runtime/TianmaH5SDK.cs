@@ -177,9 +177,9 @@ public static partial class TianmaH5SDK
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "openCharge")]
-    private static extern void NativeOpenCharge(int amount);
+    private static extern void NativeOpenCharge();
 #else
-    private static void NativeOpenCharge(int amount) { }
+    private static void NativeOpenCharge() { }
 #endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -240,10 +240,11 @@ public static partial class TianmaH5SDK
         NativeGetPayOrderStatus(orderId);
     }
 
-    public static void OpenCharge(int amount, Action<string> onResult)
+    /// <summary>拉起充值页；H5 桥固定传 0，回调金额值不使用</summary>
+    public static void OpenCharge(Action<string> onResult)
     {
         Set("openCharge", onResult);
-        NativeOpenCharge(amount);
+        NativeOpenCharge();
     }
 
     public static void PayProduct(string productId, string name, string image, Action<string> onResult)

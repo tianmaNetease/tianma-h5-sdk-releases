@@ -165,13 +165,14 @@ mergeInto(LibraryManager.library, {
     });
   },
 
-  openCharge: function (amount) {
+  // H5 对外 openCharge 无参数；金额由 H5 桥内部固定传 0
+  openCharge: function () {
     if (!isReady()) {
       sendBridgeError();
       return;
     }
     tianmaPromise('OnOpenCharge', function (sdk) {
-      return sdk.openCharge(amount);
+      return sdk.openCharge();
     });
   },
 

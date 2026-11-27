@@ -224,7 +224,7 @@ if (bundleBought.ok && bundleBought.data) {
 
 - 作品币足够：直接购买
 - 作品币不足：由业务决定兑换数量并手动兑换
-- 金马尼不足：由业务决定充值金额，先购买金马尼
+- 金马尼不足：拉起充值页购买金马尼
 
 金额计算属于业务侧 UI 逻辑，SDK 不参与。
 
@@ -240,13 +240,14 @@ const exchange = await exchangeCoin(coinConfig.id, exchangeCount)
 if (!exchange.ok) return
 
 let paid = false
-for (let i = 0; i < 5; i += 1) {
+await delay(1000) // 兑换后先等 1 秒
+for (let i = 0; i < 15; i += 1) {
     const status = await getPayOrderStatus(exchange.data.payOrderId)
     if (status.ok && status.data.status === 1) {
         paid = true
         break
     }
-    await delay(10000) // 业务自己的等待实现
+    if (i < 14) await delay(2000) // 之后每 2 秒一次
 }
 if (!paid) return
 ```
@@ -255,15 +256,14 @@ if (!paid) return
 - 兑换份数由业务决定；金马尼与作品币 1:1
 - `getPayOrderStatus(orderId)`：轮询 `{ status }`
 - `status === 1` 才算支付成功
-- 轮询固定最多 5 次、间隔 10 秒
+- 轮询：首次等待 1 秒，之后每 2 秒一次，共 15 次
 - 兑换成功后进入第 6 步
 
 **金马尼也不足**：
 
 ```js
-const charged = await openCharge(amount) // 金额由业务决定
+const charged = await openCharge()
 if (!charged.ok) return
-if (charged.data === 0) return
 
 const nextBalance = await getBalance()
 if (!nextBalance.ok) return
@@ -271,8 +271,8 @@ if (!nextBalance.ok) return
 // 金马尼到账后，再按上面的流程兑换作品币
 ```
 
-- `openCharge(amount)` 拉起充值页，购买的是金马尼
-- 返回 `data` 为实际充值金额，`0` 表示取消
+- `openCharge()` 拉起充值页，购买的是金马尼；充值页关闭后 resolve
+- 返回 `SDKResult`
 - 充值成功后重新查余额
 - 金马尼足够后，再调用 `exchangeCoin` 兑换作品币
 - 兑换成功后进入第 6 步
@@ -318,8 +318,10 @@ const result = await payProduct(
 4. 玩家确认后校验复合礼包整体是否已购
 5. 作品币足够：直接 `buyGoods`
 6. 作品币不足、玩家选择用金马尼兑换作品币：`getExchangeCoins` 取 `canBuyMultiple === 1` 档位 → `exchangeCoin` → `getPayOrderStatus` 轮询 → `buyGoods`
-7. 金马尼也不足：`openCharge` 购买金马尼 → 刷新余额 → 保留购买页 → 玩家再次确认
+7. 金马尼也不足：`openCharge()` 购买金马尼 → 刷新余额 → 保留购买页 → 玩家再次确认；充值失败同样刷新并提示，页面保留
 8. 下单成功返回 `{ ok: true, data: MallPurchaseCounts }`，SDK 自动 toast「购买成功」
+
+`openCharge` 与 `payProduct` 各自同时只允许一个。第 7 步若充值页已经打开，`payProduct` 不结束流程，提示失败并保留购买页，玩家可稍后重试或关闭，不会等待或重复拉起充值。
 
 `payProduct` 展示覆盖：
 
@@ -353,7 +355,7 @@ const result = await payProduct(
 | `exchangeCoin(coinId, count)` | `{ payOrderId }` | 金马尼兑换作品币 |
 | `buyGoods(goodsId: number, count: number)` | `MallPurchaseCounts` | 用作品币直接下单，返回本次购买次数 |
 | `getPayOrderStatus(orderId)` | `{ status }` | `status === 1` 为支付成功 |
-| `openCharge(amount)` | `number` | 拉起充值页；`data` 为实际金额，`0` 表示取消 |
+| `openCharge()` | — | 拉起充值页，等待关闭 |
 | `payProduct(productId, name, image)` | `MallPurchaseCounts` | 完整购买流程，返回本次购买次数 |
 
 ### 通用限制
@@ -382,13 +384,13 @@ const result = await payProduct(
 | 写入沙箱文件 | `writeLocal(relativePath, blob)` | `null` |
 | 查询 / 删除沙箱文件 | `hasLocal` / `removeLocal` | `boolean` / `null` |
 | 创建 / 删除 / 查询沙箱目录 | `createFolder` / `removeFolder` / `getFolder` | `null` / `null` / `boolean` |
-| 删除云端文件记录 | `removeUploadedFile(relativePath)` | `null` |
+| 删除上传文件 | `removeUploadedFile(relativePath)` | `null` |
 
 - 同一个相对路径既是上传 key，也是下载 key
 - `uploadFromMemory` 只把字节数组上传到云端，不写入本地沙箱
 - `downloadToMemory` 只把云端文件下载成字节数组，不读取本地沙箱
 - `downloadToMemory` / `downloadToLocal` 只能下载通过 SDK 上传过的文件；没有云端记录会返回 `-202`
-- `removeUploadedFile` 只删除云端记录，不删除已上传的远端文件
+- `removeUploadedFile` 按「Server 映射 → 本地映射 → fp」顺序删除；Server 失败会阻断，fp 失败忽略
 
 ### 本地沙箱
 
@@ -398,7 +400,7 @@ const result = await payProduct(
 tianma/{gameId}/AssetCache
 ```
 
-它不是操作系统目录，也不是宿主或引擎的持久化目录。SDK 会自动选择浏览器本地存储；两者都不可用时本地接口返回 `-213`。沙箱不是永久存储，运行环境清理缓存时可能被删除。
+所有文件接口都是异步的；不同相对路径可以并发调用。同一路径的上传 / 下载 / 覆盖 / 删除，以及文件夹和子文件的先后关系必须由业务自行串行，SDK 不做内部排队。文件与目录类型冲突统一返回 `-212`。写文件是覆盖语义，写失败时目标路径可能被清理，需要保留旧内容时请先备份。它不是操作系统目录，也不是宿主或引擎的持久化目录。SDK 先检测 OPFS：可用时所有本地操作只走 OPFS，即使 IndexedDB 有旧数据也不会读取；只有 OPFS 不可用时才整体回退 IndexedDB，不会混用。当前本地存储后端不可用时返回 `-213`，具体原因见错误信息。可用 `isOpfsAvailable()` 同步判断当前后端。沙箱不是永久存储，运行环境清理缓存时可能被删除。
 
 ### 路径
 
@@ -415,7 +417,6 @@ tianma/{gameId}/AssetCache
 | code | 含义 |
 |---|---|
 | `-1` / `-2` / `-3` / `-4` | 网络错误 / 超时 / HTTP 错误 / 协议错误 |
-| `-5` | 主动中断 |
 | `-101` / `-102` | 宿主桥不可用 / 桥返回非法（含启动参数缺 token） |
 | `-110` | 阶段 id 非法或 `procedureName` 为空或纯空白 |
 | `-201` | 文件路径非法 |
@@ -430,7 +431,7 @@ tianma/{gameId}/AssetCache
 | `-210` | 本地路径非法 |
 | `-211` | 本地文件/目录不存在 |
 | `-212` | 本地写入失败 |
-| `-213` | 本地存储不可用（OPFS 与 IndexedDB 都不可用） |
+| `-213` | 当前本地存储后端不可用（OPFS 或 IndexedDB，具体见 message） |
 | `-301` | 商品不存在 |
 | `-302` | 已有购买或充值流程进行中 |
 | `-304` | 用户取消 |

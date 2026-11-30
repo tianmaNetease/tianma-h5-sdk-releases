@@ -41,11 +41,11 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases
 
 ### npm
 
-1. 下载 `tianmanetease-tianma-h5-sdk-release-1.0.1-beta.2.tgz`，直接本地安装
-2. 在业务工程安装：
+1. 下载 `tianmanetease-tianma-h5-sdk-release-1.0.1-beta.2.tgz`，放到任意目录
+2. 在业务工程安装（把 `<tgz 所在目录>` 换成实际路径）：
 
    ```bash
-   npm install ./tianmanetease-tianma-h5-sdk-release-1.0.1-beta.2.tgz
+   npm install <tgz 所在目录>/tianmanetease-tianma-h5-sdk-release-1.0.1-beta.2.tgz
    ```
 
 3. 从包根导入：

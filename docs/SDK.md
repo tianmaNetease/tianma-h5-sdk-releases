@@ -1,6 +1,6 @@
 # 天马 H5 SDK 功能接入说明
 
-版本：`1.0.1-beta.4`
+版本：`1.0.1-beta.5`
 
 本文件按 `src/scripts/index.ts` 的对外导出顺序组织，描述所有接入方式共用的能力。  
 各平台的文件位置、引入方式和启动流程见包内 `README.md` 或产物仓库 `docs/<platform>.md`。
@@ -389,7 +389,7 @@ const result = await payProduct(
 
 | 位置 | 谁管理 | 说明 |
 |---|---|---|
-| 本地 / 内存 | 业务 + SDK | 内存是业务持有的 `Blob`；本地是 SDK 管理的 IndexedDB 空间，前缀 `tianma/{gameId}/AssetCache` |
+| 本地 / 内存 | 业务 + SDK | 内存是业务持有的 `Blob`；本地是 SDK 管理的 IndexedDB 空间，前缀 `tianma/{uid}/{gameId}/AssetCache` |
 | 远端 CDN | SDK 内部 | 保存文件本体，地址不对外 |
 | Server 映射表 | SDK 内部 | `file-server/<相对路径>` → CDN 地址，登录后同步到内存 |
 
@@ -428,7 +428,7 @@ const result = await payProduct(
 本地、远端与目录使用同一套相对路径规则：
 
 - 业务只传相对路径，例如 `/A/B/C.png`；首尾 `/`、重复分隔符与反斜杠会被归一化（`a//b.png` 视为 `a/b.png`），`.` 与 `..` 段直接报错
-- **本地路径**：SDK 管理的 IndexedDB 空间，固定前缀 `tianma/{gameId}/AssetCache`，业务不传前缀
+- **本地路径**：SDK 管理的 IndexedDB 空间，固定前缀 `tianma/{uid}/{gameId}/AssetCache`，业务不传前缀
 - **远端路径**：相对路径就是 CDN 的 key，也是映射表的 key；CDN 地址不对外
 - **目录路径**：与文件路径同一套规则
 - 允许的字符：字母（含中文）、数字、空格、`_ - . + ( ) [ ]`

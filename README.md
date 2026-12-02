@@ -19,39 +19,50 @@ SDK 能力、接口、流程与错误码见每个包内的 `README.md` 与 `SDK.
 
 ### Unity WebGL（UPM Git URL）
 
-正式版（release）：
+正式版（release，自动跟随最新 release）：
 
 ```text
-https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/1.0.0
+https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/release
 ```
 
-测试版（beta）：
+测试版（beta，自动跟随最新 beta）：
 
 ```text
-https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/1.0.1-beta.6
+https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/beta
 ```
+
+锁死具体版本（不自动升级）改用版本目录，如 `?path=/unity/1.0.0`（正式）或 `?path=/unity/1.0.1-beta.7`（beta）。
 
 ### npm
 
-正式版（latest tag）：
+正式版（latest）：
 
 ```bash
 npm install @tianmanetease/tianma-h5-sdk-release
 ```
 
-测试版（beta tag）：
+测试版（beta）：
 
 ```bash
 npm install @tianmanetease/tianma-h5-sdk-release@beta
 ```
 
+指定版本：
+
+```bash
+npm install @tianmanetease/tianma-h5-sdk-release@<版本号>
+```
+
 ## 3. 离线安装
 
-每个版本对应一个 `v<version>` tag（当前版本为 `v1.0.1-beta.7`），三个平台的离线包在 GitHub Releases：
+每个版本对应一个 `v<version>` tag，三个平台的离线包在 GitHub Releases：
 
 ```text
 https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases
 ```
+
+- 正式版（release）：`v1.0.0`
+- 测试版（beta）：`v1.0.1-beta.7`
 
 | 平台 | 资产 | 用途 |
 |---|---|---|
@@ -112,9 +123,11 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases
 
 ```text
 docs/                  平台接入说明与 SDK.md
-unity/<版本>/          按版本存档的 UPM 包（在线安装）
+unity/beta/            最新 beta 版 UPM 包（在线安装自动升级）
+unity/release/         最新 release 版 UPM 包（在线安装自动升级）
+unity/<版本>/          按版本存档的 UPM 包（锁死版本用）
 CHANGELOG.md           版本更新记录
 LICENSE                使用许可
 ```
 
-离线 zip 只作为 GitHub Release 资产上传（当前版本在 `v1.0.1-beta.7`），不进入仓库目录。
+离线 zip 只作为 GitHub Release 资产上传，不进入仓库目录。

@@ -1,6 +1,6 @@
 # 天马 H5 SDK 功能接入说明
 
-版本：`1.0.1-beta.5`
+版本：`1.0.1-beta.6`
 
 本文件按 `src/scripts/index.ts` 的对外导出顺序组织，描述所有接入方式共用的能力。  
 各平台的文件位置、引入方式和启动流程见包内 `README.md` 或产物仓库 `docs/<platform>.md`。
@@ -123,7 +123,7 @@ type SDKResult<T> =
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `id` | `number` | 子商品数字 id，对应子商品的 `MallProduct.id` |
-| `total` | `number` | 数量 |
+| `total` | `number` | 金额 |
 
 #### ExchangeCoinConfig
 

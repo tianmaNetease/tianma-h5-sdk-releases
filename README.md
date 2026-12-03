@@ -1,6 +1,6 @@
 # 天马 H5 SDK
 
-版本：`1.0.1-beta.8`
+版本：`1.0.1-beta.9`
 
 这是一个私有产物仓库。本文说明如何获取访问权限、在线 / 离线安装对应平台产物；
 SDK 能力、接口、流程与错误码见每个包内的 `README.md` 与 `SDK.md`。
@@ -31,7 +31,7 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/release
 https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/beta
 ```
 
-锁死具体版本（不自动升级）改用版本目录，如 `?path=/unity/1.0.0`（正式）或 `?path=/unity/1.0.1-beta.7`（beta）。
+锁死具体版本（不自动升级）改用版本目录，如 `?path=/unity/1.0.0`（正式）或 `?path=/unity/1.0.1-beta.9`（beta）。
 
 ### npm
 
@@ -62,12 +62,12 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases
 ```
 
 - 正式版（release）：`v1.0.0`
-- 测试版（beta）：`v1.0.1-beta.7`
+- 测试版（beta）：`v1.0.1-beta.9`
 
 | 平台 | 资产 | 用途 |
 |---|---|---|
 | H5 页面 | `h5.zip` | 无构建静态页面 |
-| npm | `tianmanetease-tianma-h5-sdk-release-1.0.1-beta.8.tgz` | Vite / webpack / Rollup 工程 |
+| npm | `tianmanetease-tianma-h5-sdk-release-1.0.1-beta.9.tgz` | Vite / webpack / Rollup 工程 |
 | Unity WebGL | `unity.zip` | UPM 离线安装 |
 
 ### H5 页面
@@ -78,11 +78,11 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases
 
 ### npm
 
-1. 下载 `tianmanetease-tianma-h5-sdk-release-1.0.1-beta.8.tgz`，放到任意目录
+1. 下载 `tianmanetease-tianma-h5-sdk-release-1.0.1-beta.9.tgz`，放到任意目录
 2. 在业务工程安装（把 `<tgz 所在目录>` 换成实际路径）：
 
    ```bash
-   npm install <tgz 所在目录>/tianmanetease-tianma-h5-sdk-release-1.0.1-beta.8.tgz
+   npm install <tgz 所在目录>/tianmanetease-tianma-h5-sdk-release-1.0.1-beta.9.tgz
    ```
 
 3. 从包根导入：

@@ -1,6 +1,6 @@
 # 天马 H5 SDK 功能接入说明
 
-版本：`1.0.1-beta.8`
+版本：`1.0.1-beta.9`
 
 本文件按 `src/scripts/index.ts` 的对外导出顺序组织，描述所有接入方式共用的能力。  
 各平台的文件位置、引入方式和启动流程见包内 `README.md` 或产物仓库 `docs/<platform>.md`。
@@ -83,7 +83,7 @@ type SDKResult<T> =
 
 - 商品分两类：
   - **一次性商品**：`payType === 1`，固定数量 `1`，购买过不能再买
-  - **无限次数商品**：允许重复购买，数量 `1~99`
+  - **无限次数商品**：`payType === 2`，允许重复购买，数量 `1~99`
 - 商品有两种 id：
 
 | 场景 | 使用哪个 id |
@@ -157,6 +157,15 @@ type SDKResult<T> =
 
 #### MallPurchaseCounts
 
+```ts
+type MallPurchaseCounts = Record<string, number>
+```
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| 键 | `string` | 商品业务编号 `productId` |
+| 值 | `number` | 该商品的购买次数 |
+
 以下接口成功时 `data` 为 `MallPurchaseCounts`：
 
 ```ts
@@ -167,10 +176,6 @@ payProduct(
     name: string,
     image: string,
 ): Promise<SDKResult<MallPurchaseCounts>>
-```
-
-```ts
-Record<string, number> // productId → 购买次数
 ```
 
 - `payProduct` / `buyGoods`：复合礼包会同时返回复合礼包与命中子商品的次数

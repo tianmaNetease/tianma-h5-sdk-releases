@@ -1,6 +1,6 @@
 # 天马 H5 SDK 功能接入说明
 
-版本：`1.0.1-beta.10`
+版本：`1.0.1-beta.11`
 
 本文件按 `src/scripts/index.ts` 的对外导出顺序组织，描述所有接入方式共用的能力。  
 各平台的文件位置、引入方式和启动流程见包内 `README.md` 或产物仓库 `docs/<platform>.md`。
@@ -426,7 +426,7 @@ const result = await payProduct(
 - 接口不隐式跨层：`uploadFromMemory` 不写本地，`downloadToMemory` 不读本地，`writeLocal` / `readLocal` 不访问远端
 - `uploadFromLocal` 先读本地再上传；本地没有该文件返回 `-211`
 - 只有通过 SDK 上传过的文件才能下载；映射表里没有记录返回 `-202`
-- `removeUploadedFile` 删除云端记录；CDN 文件清理失败不影响本次结果
+- `removeUploadedFile` 删除 Server 与本地映射；fp / CDN 文件删除当前为占位（缺少 DELETE 凭证），不会真正清理，失败不影响本次结果
 
 ### 路径规则
 

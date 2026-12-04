@@ -1,6 +1,6 @@
 # 天马 H5 SDK（Unity WebGL）
 
-版本：`1.0.1`
+版本：`1.0.0`
 
 这个包是 H5 SDK 的 Unity WebGL 适配层。  
 能力、参数、返回结构和业务流程以 [`SDK.md`](SDK.md) 为准；本文只说明 Unity 侧产物、启动方式和桥接的特殊处理。
@@ -14,13 +14,10 @@ unity/
 ├─ package.json
 ├─ README.md
 ├─ SDK.md
-├─ CHANGELOG.md
 ├─ LICENSE
 └─ Runtime/
    ├─ TianmaH5SDK.asmdef
    ├─ TianmaH5SDK.cs               C# 门面
-   ├─ TianmaH5SDK.Native.cs        DllImport 契约
-   ├─ TianmaH5SDK.Runtime.cs       requestId 登记与结果分发
    ├─ TianmaH5SDKReceiver.cs       JS → C# 回调入口
    └─ Plugins/WebGL/
       ├─ TianmaH5SDK.jslib         C# ↔ H5 桥
@@ -29,19 +26,14 @@ unity/
 
 - `package.json`：UPM 包名、版本、Unity 最低版本
 - `index.iife.js`：H5 SDK，加载后挂 `window.TianmaH5SDK`
-- `TianmaH5SDK.jslib`：把 C# 的 `DllImport` 转成 JS 调用，结果按 `requestId` 回传给接收器
+- `TianmaH5SDK.jslib`：把 C# 的 `DllImport` 转成 JS 调用，并把结果通过 `SendMessage` 回传
 - `TianmaH5SDK.cs`：对外 C# API，方法名与 `index.ts` 同名、首字母大写
-- `TianmaH5SDK.Native.cs`：与 jslib 一一对应的 `DllImport` 契约，只有 extern 与编辑器空实现
-- `TianmaH5SDK.Runtime.cs`：`requestId` 登记、结果分发、字节结果与错误出口等内部实现
-- `TianmaH5SDKReceiver.cs`：接收 jslib 的 `OnResult` 回调，转交 C# 门面按 `requestId` 分发
+- `TianmaH5SDKReceiver.cs`：接收 jslib 结果，按方法名分发回业务回调
 - `SDK.md`：H5 接口、参数、返回对象、文件服务、商城和错误码
 
 ## 入口
 
 Unity 侧只通过 `TianmaH5SDK` 静态门面接入；不要直接调用 `TianmaH5SDKReceiver`、jslib 内部函数或 `window.TianmaH5SDK` 的内部接口。
-
-`TianmaH5SDK` 是 `partial` 静态类，分成三份：对外 API（`TianmaH5SDK.cs`）、Native 契约（`TianmaH5SDK.Native.cs`）、内部实现（`TianmaH5SDK.Runtime.cs`）。
-升级 H5 SDK 时只改 Native 契约与 `.jslib`，对外 API 和内部实现保持不变。
 
 ## 接入
 
@@ -73,6 +65,9 @@ WebGLTemplates/YourTemplate/
   function startUnity() {
     createUnityInstance(canvas, config, function (progress) {
       // 自己的加载进度处理
+    }).then(function (instance) {
+      // 必须保存实例；jslib 通过它回传 C# 回调
+      window.unityInstance = instance
     })
   }
 
@@ -83,55 +78,66 @@ WebGLTemplates/YourTemplate/
 </script>
 ```
 
-页面必须有全局 `window.unityInstance`（Unity 默认 WebGL 模板会把 `createUnityInstance` 的结果赋给全局 `unityInstance`）；自定义模板若用 `const` / 模块作用域，需要自行挂到 `window` 上，否则结果无法回传。
+`createUnityInstance` 成功后必须执行：
+
+```js
+window.unityInstance = instance
+```
+
+jslib 回传结果时会执行：
+
+```js
+window.unityInstance.SendMessage('TianmaH5SDKReceiver', 'OnXxx', json)
+```
+
+没有 `window.unityInstance`，C# 收不到回调。
 
 ## 工作流程
 
 ```text
 C# 业务
   → TianmaH5SDK.GetProducts(onResult)
-  → DllImport("__Internal") getProducts(requestId)
-  → TianmaH5SDK.jslib getProducts(requestId)
+  → DllImport("__Internal") getProducts
+  → TianmaH5SDK.jslib getProducts()
   → window.TianmaH5SDK.getProducts()
-  → 结果 SendMessage('TianmaH5SDKReceiver', 'OnResult', `${requestId}|payload`)
-  → TianmaH5SDKReceiver.OnResult → DispatchPayload
-  → 按 requestId 分发 → 业务 onResult(SDKResult)
+  → 结果 Send2Unity("OnGetProducts", json)
+  → window.unityInstance.SendMessage(
+       "TianmaH5SDKReceiver",
+       "OnGetProducts",
+       json
+     )
+  → TianmaH5SDKReceiver.OnGetProducts
+  → TianmaH5SDK.Dispatch("getProducts", json)
+  → 业务 onResult(SDKResult)
 ```
 
 约束：
 
-- 结果通过 `window.unityInstance.SendMessage` 回传；页面必须暴露全局 `window.unityInstance`
-- 每次调用都有唯一 `requestId`；同一个接口可以并发调用，结果按 `requestId` 精确回到各自的回调
-- 回传载荷固定 `requestId|结果`：`requestId` 是纯数字，C# 按第一个 `|` 切分；
-  普通结果是 `SDKResult` JSON，字节结果是 `ptr|length` 或 `e|code|ptr|message`
-- 普通结果 C# 不做解析，原样交给业务；字节结果只按整数解析，不解析 JSON
-- 没有归属的全局错误 `requestId = 0`，交给 `Init` 传入的全局错误回调；载荷始终是 `SDKResult` JSON，
-  无法解析的原始文本会被包装成 `{ ok: false, code: -999, message }`
-- `Init` 会自动创建 `TianmaH5SDKReceiver`；页面自己 `init` 时手动挂组件，否则 SendMessage 找不到接收器，结果被丢弃
+- 异步接口同一方法只有一个回调槽
+- 不要并发调用同一个接口
+- `SDKResult` 是 JSON 字符串，业务自行反序列化
 
 ## C# 启动
 
 `TianmaH5SDK` 包含：
 
-- `Init(Action<string> onResult, Action<string> onBridgeError)`：页面未提前初始化时调用，内部创建 `TianmaH5SDKReceiver` 并触发页面级 `init`；页面已经 `init` 时不要调用。
-  `onBridgeError` 接收无归属的全局错误（SDKResult JSON），由 `Init` 赋值
-- `Init(...)`：初始化桥环境，自己完成挂起回调清空与接收器创建；SDK 所有接口保证有结果回调，不提供手动清理入口
+- `Init(Action<string> onResult)`：页面未提前初始化时调用，内部创建 `TianmaH5SDKReceiver` 并触发页面级 `init`；页面已经 `init` 时不要调用
+- `Clean()`：清空所有未完成回调与下载 / 读取句柄；`Init` 会自动调用，重新初始化前也可手动调用
 - `GetGameId()` / `GetUid()`：同步返回数字，未就绪或失败返回 `-1`
 - `IsOnlyBuyOnce(productJson)`：同步返回 `bool`
-- 其余接口：与 `index.ts` 同名、首字母大写，通过 `Action<string> onResult` 返回 `SDKResult` JSON；文件服务包含 `HasUploaded`
-- 同名接口可以并发调用；需要 `await` 时业务自行用 `UniTaskCompletionSource` 包装回调，SDK 不依赖 UniTask
+- 其余接口：与 `index.ts` 同名、首字母大写，通过 `Action<string> onResult` 返回 `SDKResult` JSON
 
 Native 返回值约定：
 
 | 类型 | DllImport 签名 | 说明 |
 |---|---|---|
 | 同步 getter / 纯计算 | 返回 `int`，jslib 直接给结果 | `GetGameId` / `GetUid`（失败 `-1`）、`IsOnlyBuyOnce`（`0/1`） |
-| 异步接口 | `void` + 最后一个参数 `uint requestId`；结果经 `SendMessage` 回传后回调 | 登录、商城、文件、充值等所有需要等待结果的接口 |
+| 异步接口 | `void` + `Send2Unity('OnXxx', json)` 回调 | 登录、商城、文件、充值等所有需要等待结果的接口 |
 
 `IsAlreadyBought` 需要网络查询，因此是异步 `void` + 回调。
 
 模板页面已经调用 `window.TianmaH5SDK.init(...)` 时，不要再调用 C# 的 `TianmaH5SDK.Init(...)`，否则会重复触发页面级 `init`。  
-此时需要自行创建名字精确为 `TianmaH5SDKReceiver` 的常驻 GameObject 并挂上 `TianmaH5SDKReceiver` 组件；jslib 按这个名字回传结果，名字不一致会记录 `console.error` 并丢弃结果（字节结果同样按协议丢弃，未交付的堆地址不释放）。
+此时需要自行创建名字精确为 `TianmaH5SDKReceiver` 的常驻 GameObject 并挂上 `TianmaH5SDKReceiver` 组件；jslib 按这个名字回传结果，名字不一致会静默收不到回调。
 
 页面没有提前初始化时，才调用 `TianmaH5SDK.Init(...)`：它会创建 `TianmaH5SDKReceiver` 并触发页面级 `init`。
 
@@ -139,10 +145,10 @@ Native 返回值约定：
 
 ### 文件路径
 
-`ReadLocal`、`UploadFromLocal`、`DownloadToLocal` 只接受 SDK 本地存储（IndexedDB）内的相对路径：
+`ReadLocal`、`UploadFromLocal`、`DownloadToLocal` 只接受 SDK 本地沙箱（优先 OPFS，回退 IndexedDB）内的相对路径：
 
 ```text
-tianma/{uid}/{gameId}/AssetCache
+tianma/{gameId}/AssetCache
 ```
 
 不是 `Application.persistentDataPath`，也不要把绝对路径传给 jslib。Unity 自己的文件请读写字节后走内存接口：
@@ -156,7 +162,7 @@ tianma/{uid}/{gameId}/AssetCache
 
 原因：
 
-- SDK 本地存储（IndexedDB）按浏览器 origin 隔离，Unity 的持久化目录是 Emscripten FS / IDBFS，两者不互通
+- SDK 本地存储（OPFS / IndexedDB）按浏览器 origin 隔离，Unity 的持久化目录是 Emscripten FS / IDBFS，两者不互通
 - SDK 不把绝对路径暴露给 H5，避免平台差异、路径穿越和权限问题
 - 内存字节接口是唯一同时适用于 Unity 与 H5 的通道，文件会整体进入内存，不支持流式传输
 
@@ -166,15 +172,15 @@ tianma/{uid}/{gameId}/AssetCache
 
 - C# 用 `GCHandle.Pinned` 固定 `byte[]`
 - 把 `IntPtr + length` 传给 jslib
-- jslib 用 `HEAPU8.subarray` 构造 Blob（Blob 构造时同步复制），省掉一次全量拷贝
+- jslib 用 `HEAPU8.slice` 复制字节
 - C# 在 `finally` 释放 pin
 
 下载 / 读取：
 
-- jslib 按 `blob.size` 从 WASM 堆 `malloc`，用 `blob.stream()` 分块写入（不支持时回退 `arrayBuffer()`）
-- 把 `ptr|length` 回传 C#
-- C# 按整数解析后 `Marshal.Copy` 复制成 `byte[]`
-- C# 在 `finally` 调用 `FreeDownloadBuffer(ptr)`
+- jslib 从 WASM 堆 `malloc`
+- 把 `{ ptr, length }` 回传 C#
+- C# `Marshal.Copy` 复制成 `byte[]`
+- C# 在 `finally` 调用 `freeDownloadBuffer(ptr)`
 
 特殊接口：
 
@@ -204,33 +210,19 @@ TianmaH5SDK.ReadLocal(
 - 所有指针只在复制完成后释放一次
 - 不使用 base64
 
-### 内存所有权
-
-- 分配者：jslib `$sendBlobResult`——只有 `blob.size > 0` 才 `_malloc`，空文件 `ptr = 0` 不分配
-- 释放者：C# `FreeDownloadBuffer`——成功结果复制完成后在 `finally` 释放，错误载荷里的 `ptr` 由 C# 解析后释放
-- 唯一原语：jslib `freeDownloadBuffer` 是唯一 `_free` 调用点，只由 C# 调用
-- 投递失败（`window.unityInstance` 缺失 / `SendMessage` 抛错）按协议不释放，未交付堆地址的泄漏接受
-
 ### 异常处理
 
-桥或 SDK 未就绪、参数转换失败、SDK 抛异常时，jslib 把失败结果带回**该次调用的 `requestId`**：
+桥或 SDK 未就绪、参数转换失败、SDK 抛异常时，jslib 统一回传：
+
+```csharp
+TianmaH5SDK.OnSDKBridgeError += result => { ... }
+```
 
 ```json
 { "ok": false, "code": -101, "message": "..." }
 ```
 
-对应回调收到 `code = -101`，不会悬挂；其他在途调用继续等待各自结果。
-
-只有当载荷无法解析、或 `requestId` 找不到挂起回调时，才会走全局错误回调：
-
-```csharp
-TianmaH5SDK.Init(
-    result => { /* init 结果 */ },
-    error => { /* 无归属全局错误，载荷为 SDKResult JSON */ }
-);
-```
-
-全局错误回调只记日志，不清空其他未完成回调；载荷统一为 `SDKResult` JSON。
+触发时会清空未完成的回调槽，避免旧回调阻塞后续调用。
 
 本地 C# 侧也会捕获：
 
@@ -252,11 +244,11 @@ UNITY_WEBGL && !UNITY_EDITOR
 只保证编译通过，不会触发 C# 回调。  
 `DllImport` 已经用条件编译包裹，非 WebGL 分支提供同签名空实现。
 
-编辑器下异步接口不会回调，调试时跳过；同步接口返回默认值（`-1` / `false`）。
+注意：编辑器下首次调用 `DownloadToMemory` / `ReadLocal` 会占住句柄但不会回调，之后的调用会返回 `-999 已有下载进行中`；编辑器调试时跳过这两个接口。
 
 ## 边界
 
 - Unity 侧只负责启动、指针封装和回调分发
 - 业务语义、参数、返回结构、错误码都在 [`SDK.md`](SDK.md)
-- 文件系统边界：`local` 仅是 SDK 本地存储（IndexedDB），Unity 文件通过内存字节交换
+- 文件系统边界：`local` 仅是 SDK 本地存储（OPFS / IndexedDB），Unity 文件通过内存字节交换
 - 不新增 Unity 专属业务接口；新接口按 `index.ts` 同名映射

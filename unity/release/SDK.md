@@ -1,6 +1,6 @@
 # 天马 H5 SDK 功能接入说明
 
-版本：`1.0.1`
+版本：`1.0.0`
 
 本文件按 `src/scripts/index.ts` 的对外导出顺序组织，描述所有接入方式共用的能力。  
 各平台的文件位置、引入方式和启动流程见包内 `README.md` 或产物仓库 `docs/<platform>.md`。
@@ -10,18 +10,6 @@
 - 只能在 App 内 WebView 运行
 - 宿主必须注入 `window.H5NativeBridge`
 - 页面加载业务前必须先调用 `init(onResult)`
-
-### 兼容性
-
-| 平台 | 最低版本 |
-|---|---|
-| JavaScript | ES2019 |
-| Android WebView | 76 |
-| iOS | 14 |
-| Chrome | 76 |
-| Edge | 79 |
-| Safari | 14 |
-| Firefox | 78 |
 
 ## 对外契约
 
@@ -83,7 +71,7 @@ type SDKResult<T> =
 
 - 商品分两类：
   - **一次性商品**：`payType === 1`，固定数量 `1`，购买过不能再买
-  - **无限次数商品**：`payType === 2`，允许重复购买，数量 `1~99`
+  - **无限次数商品**：允许重复购买，数量 `1~99`
 - 商品有两种 id：
 
 | 场景 | 使用哪个 id |
@@ -123,7 +111,7 @@ type SDKResult<T> =
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `id` | `number` | 子商品数字 id，对应子商品的 `MallProduct.id` |
-| `total` | `number` | 金额 |
+| `total` | `number` | 数量 |
 
 #### ExchangeCoinConfig
 
@@ -157,15 +145,6 @@ type SDKResult<T> =
 
 #### MallPurchaseCounts
 
-```ts
-type MallPurchaseCounts = Record<string, number>
-```
-
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| 键 | `string` | 商品业务编号 `productId` |
-| 值 | `number` | 该商品的购买次数 |
-
 以下接口成功时 `data` 为 `MallPurchaseCounts`：
 
 ```ts
@@ -176,6 +155,10 @@ payProduct(
     name: string,
     image: string,
 ): Promise<SDKResult<MallPurchaseCounts>>
+```
+
+```ts
+Record<string, number> // productId → 购买次数
 ```
 
 - `payProduct` / `buyGoods`：复合礼包会同时返回复合礼包与命中子商品的次数
@@ -217,8 +200,7 @@ if (once.ok && once.data) {
 }
 ```
 
-- `isOnlyBuyOnce(product)`：`payType === 1` 为一次性商品，入参是商品对象（至少包含 `payType`）；
-  非法 JSON 返回 `false` 并触发桥错误。复合礼包“只能买一次”由 `payProduct` 判断，不包含在这个接口里
+- `isOnlyBuyOnce(product)`：`payType === 1` 为一次性商品，入参是商品对象
 - `isAlreadyBought(productId)`：内部拉已购验证码并比对
 - `getPurchaseCounts()`：返回 `{ [productId]: 购买次数 }`；复合礼包与子商品都会返回
 - 一次性商品已购时不要再次购买
@@ -383,100 +365,52 @@ const result = await payProduct(
 
 ## 文件服务
 
-业务只接触两个位置：**内存**（自己持有的 `Blob`）和 **本地存储**（SDK 管理的 IndexedDB 空间）。
-远端由 SDK 内部分两层处理：**远端 CDN** 保存文件本体，**Server 映射表**保存 `相对路径 → CDN 地址`。
-业务始终只传相对路径，不需要感知 CDN 地址或映射表。
+文件服务只有两种文件位置，业务不需要感知远端存储、文件地址或映射表：
 
-```text
-上传：本地 / 内存 → 远端 CDN → Server 映射表
-下载：Server 映射表 → 远端 CDN → 本地 / 内存
-```
-
-| 位置 | 谁管理 | 说明 |
+| 文件位置 | 说明 | 使用接口 |
 |---|---|---|
-| 本地 / 内存 | 业务 + SDK | 内存是业务持有的 `Blob`；本地是 SDK 管理的 IndexedDB 空间，前缀 `tianma/{uid}/{gameId}/AssetCache` |
-| 远端 CDN | SDK 内部 | 保存文件本体，地址不对外 |
-| Server 映射表 | SDK 内部 | `file-server/<相对路径>` → CDN 地址，登录后同步到内存 |
+| 内存 | 业务自己持有的字节数组 | `uploadFromMemory` / `downloadToMemory` |
+| SDK 本地沙箱 | SDK 管理的相对路径空间 | `uploadFromLocal` / `downloadToLocal` / `readLocal` / `writeLocal` / `hasLocal` / `removeLocal` / `createFolder` / `removeFolder` / `getFolder` |
 
-### 传输接口（成对）
-
-| 方向 | API | 结果 |
-|---|---|---|
-| 内存 → 远端 CDN | `uploadFromMemory(blob, relativePath)` | `null` |
-| 远端 CDN → 内存 | `downloadToMemory(relativePath)` | `Blob` |
-| 本地 → 远端 CDN | `uploadFromLocal(relativePath)` | `null` |
-| 远端 CDN → 本地 | `downloadToLocal(relativePath)` | `null` |
-| 本地 → 内存 | `readLocal(relativePath)` | `Blob` |
-| 内存 → 本地 | `writeLocal(relativePath, blob)` | `null` |
-
-### 查询与删除
-
-| 范围 | 查询 | 删除 |
-|---|---|---|
-| 本地 | `hasLocal(relativePath)` → `boolean` | `removeLocal(relativePath)` → `null` |
-| 远端（CDN + 映射表） | `hasUploaded(relativePath)` → `boolean` | `removeUploadedFile(relativePath)` → `null` |
-
-### 本地目录
+### 上传 / 下载
 
 | 操作 | API | 结果 |
 |---|---|---|
-| 创建 / 删除 / 查询本地目录 | `createFolder` / `removeFolder` / `getFolder` | `null` / `null` / `boolean` |
+| 上传字节数组到云端 | `uploadFromMemory(blob, relativePath)` | `null` |
+| 下载云端文件为字节数组 | `downloadToMemory(relativePath)` | `Blob` |
+| 沙箱文件上传到云端 | `uploadFromLocal(relativePath)` | `null` |
+| 云端文件下载到沙箱 | `downloadToLocal(relativePath)` | `null` |
+| 读取沙箱文件 | `readLocal(relativePath)` | `Blob` |
+| 写入沙箱文件 | `writeLocal(relativePath, blob)` | `null` |
+| 查询 / 删除沙箱文件 | `hasLocal` / `removeLocal` | `boolean` / `null` |
+| 创建 / 删除 / 查询沙箱目录 | `createFolder` / `removeFolder` / `getFolder` | `null` / `null` / `boolean` |
+| 删除上传文件 | `removeUploadedFile(relativePath)` | `null` |
 
 - 同一个相对路径既是上传 key，也是下载 key
-- 接口不隐式跨层：`uploadFromMemory` 不写本地，`downloadToMemory` 不读本地，`writeLocal` / `readLocal` 不访问远端
-- `uploadFromLocal` 先读本地再上传；本地没有该文件返回 `-211`
-- 只有通过 SDK 上传过的文件才能下载；映射表里没有记录返回 `-202`
-- `removeUploadedFile` 删除 Server 与本地映射；fp / CDN 文件删除当前为占位（缺少 DELETE 凭证），不会真正清理，失败不影响本次结果
+- `uploadFromMemory` 只把字节数组上传到云端，不写入本地沙箱
+- `downloadToMemory` 只把云端文件下载成字节数组，不读取本地沙箱
+- `downloadToMemory` / `downloadToLocal` 只能下载通过 SDK 上传过的文件；没有云端记录会返回 `-202`
+- `removeUploadedFile` 按「Server 映射 → 本地映射 → fp」顺序删除；Server 失败会阻断，fp 失败忽略
 
-### 路径规则
+### 本地沙箱
 
-本地、远端与目录使用同一套相对路径规则：
+`local` 只指 SDK 自己管理的本地沙箱：
 
-- 业务只传相对路径，例如 `/A/B/C.png`；首尾 `/`、重复分隔符与反斜杠会被归一化（`a//b.png` 视为 `a/b.png`），`.` 与 `..` 段直接报错
-- **本地路径**：SDK 管理的 IndexedDB 空间，固定前缀 `tianma/{uid}/{gameId}/AssetCache`，业务不传前缀
-- **远端路径**：相对路径就是 CDN 的 key，也是映射表的 key；CDN 地址不对外
-- **目录路径**：与文件路径同一套规则
-- 允许的字符：字母（含中文）、数字、空格、`_ - . + ( ) [ ]`
-- 其他字符（控制字符、`< > : " | ? *` 等）直接报错：远端返回 `-201`，本地返回 `-210`
-- 不要传设备绝对路径或宿主持久化目录；本地存储外的文件先读成内存字节数组，再走内存接口
+```text
+tianma/{gameId}/AssetCache
+```
 
-### 上传文件类型
+所有文件接口都是异步的；不同相对路径可以并发调用。同一路径的上传 / 下载 / 覆盖 / 删除，以及文件夹和子文件的先后关系必须由业务自行串行，SDK 不做内部排队。文件与目录类型冲突统一返回 `-212`。写文件是覆盖语义，写失败时目标路径可能被清理，需要保留旧内容时请先备份。它不是操作系统目录，也不是宿主或引擎的持久化目录。SDK 先检测 OPFS：可用时所有本地操作只走 OPFS，即使 IndexedDB 有旧数据也不会读取；只有 OPFS 不可用时才整体回退 IndexedDB，不会混用。当前本地存储后端不可用时返回 `-213`，具体原因见错误信息。可用 `isOpfsAvailable()` 同步判断当前后端。沙箱不是永久存储，运行环境清理缓存时可能被删除。
 
-上传时**只看相对路径的后缀**，必须以下表之一结尾，否则直接返回 `-209`，不发请求。单文件大小上限见下表，超出时返回 `-207`，`message` 里带失败原因。
+### 路径
 
-| 后缀 | 资源类型 | 服务端上限 |
-|---|---|---|
-| `png` / `jpg` / `jpeg` / `webp` / `gif` | 图片资源 | 15 MB |
-| `mp3` / `wav` | 音频资源 | 10 MB |
-| `mp4` / `mov` / `m4v` / `mpg` / `mpeg` | 视频资源 | 500 MB |
-| `txt` / `json` / `log` | 文本资源 | 30 MB |
-| `ttf` | 字体资源 | 50 MB |
-| `dat` / `bin` | 二进制资源 | 50 MB |
+业务只传相对路径，例如：
 
-- 空内容（0 字节）直接返回 `-214`：上传不发请求，本地写入不落盘
-- 本地上传（`uploadFromLocal`）与内存上传（`uploadFromMemory`）规则一致，都按路径后缀判断
-- 本地写入（`writeLocal`）要求文件名带后缀（只要求存在，内容不限）；目录名不受后缀限制
+```text
+/A/B/C.png
+```
 
-### 并发、排队与读取
-
-- 所有文件接口都是异步的，不同相对路径可以并发调用，各自返回独立结果
-- 同一路径的上传 / 下载 / 本地写入 / 本地删除 / 删除上传记录由 SDK 内部按**发起顺序**排队，不需要业务额外串行
-- `hasLocal` / `hasUploaded` 是实时状态查询，`readLocal` 读取当前快照，三者都立即返回、不排队
-- 排队只保证操作不交叉，不保证后发起的操作读到最新结果；在途操作超时后会以超时错误结束并放行后续操作
-- 文件夹操作（创建 / 删除 / 查询）没有锁，与文件操作、父子路径都不互斥，先后关系需要业务自行保证
-
-### 写入语义
-
-- 写文件是覆盖语义：写入过程中读取只会看到完整旧内容、完整新内容或「文件不存在」，不会读到半文件或 0 字节占位
-- 写失败不会影响已存在的文件
-- 文件与目录类型冲突：写 / 读 / 删除 / 建目录返回 `-212`；`hasLocal` / `getFolder` 是查询，冲突时返回 `false`
-- 本地存储不是操作系统目录，也不是宿主或引擎的持久化目录
-
-### 存储后端
-
-- 本地文件存储使用 IndexedDB
-- 本地存储不可用时返回 `-213`，具体原因见错误信息
-- 本地存储不是永久存储，运行环境清理缓存时可能被删除
+不要传设备绝对路径、宿主持久化目录或其他沙箱外路径。沙箱外的文件应先读成内存字节数组（`Blob`），再走内存接口。
 
 ## 错误码
 
@@ -491,13 +425,13 @@ const result = await payProduct(
 | `-204` | 上传未知错误 |
 | `-205` | 文件服务响应异常 |
 | `-206` | 文件上传凭证缺失 |
-| `-207` | 文件上传失败（含服务端拒绝：大小、MIME 等，错误信息带服务端返回内容） |
-| `-209` | 文件后缀不支持（没有后缀或不在上传白名单） |
+| `-207` | 文件上传失败 |
+| `-208` | 文件超过类型大小上限 |
+| `-209` | 文件类型不支持 |
 | `-210` | 本地路径非法 |
 | `-211` | 本地文件/目录不存在 |
 | `-212` | 本地写入失败 |
-| `-213` | 本地存储不可用（IndexedDB 不存在、被拒绝或打开失败，具体见 message） |
-| `-214` | 文件内容为空（上传或本地写入） |
+| `-213` | 当前本地存储后端不可用（OPFS 或 IndexedDB，具体见 message） |
 | `-301` | 商品不存在 |
 | `-302` | 已有购买或充值流程进行中 |
 | `-304` | 用户取消 |

@@ -1,518 +1,473 @@
 mergeInto(LibraryManager.library, {
-  /**
-   * 契约头：C# 与 jslib 共享的显式约定，改动需同步 C# 与规格。
-   *
-   * 入口模板（每个入口只属于一类，函数体内只调用一个通道 helper）：
-   * - sync           同步 getter，`return syncCall(fallback, task)`
-   * - control        控制类，`freeDownloadBuffer` 是唯一 `_free` 调用点
-   * - async-json     结果 JSON，`tianmaPromise(requestId, function (sdk) {...})`
-   * - async-callback 回调式（init / recordPlay），`tianmaCallback(requestId, task)`
-   * - async-bytes    结果 Blob，`tianmaBlobPromise(requestId, function (sdk) {...})`
-   * 入口体内不得出现 envReady / try / catch / new Promise；async 入口顶层不 return。
-   *
-   * 三态载荷（统一 `requestId|结果`）：
-   * - 普通结果：SDKResult JSON
-   * - 字节成功：`ptr|length`
-   * - 字节失败：`e|code|ptr|message`
-   *
-   * 所有权不变量：
-   * - 分配者 jslib：只在 `$sendBlobResult` 内 `_malloc`，且只有 blob.size > 0 才分配（空文件 ptr=0 不分配）
-   * - 释放者 C#：`FreeDownloadBuffer` 决定何时释放；jslib `freeDownloadBuffer` 是唯一 `_free` 调用点，只由 C# 调用
-   * - 投递失败（unityInstance 缺失 / SendMessage 抛错）：只 console.error，不释放，泄漏按协议接受
-   */
-
-  // ===== 1. 环境与指针 helper =====
-
-  /** 环境门禁：逐项检查运行环境，返回缺失项描述；空串表示就绪 */
-  $missingEnv: function () {
-    if (typeof window === 'undefined') return 'window 缺失';
-    if (!window.H5NativeBridge) return 'window.H5NativeBridge 缺失';
-    if (!window.TianmaH5SDK) return 'window.TianmaH5SDK 缺失';
-    if (!window.unityInstance) return 'window.unityInstance 缺失';
-    if (typeof window.unityInstance.SendMessage !== 'function') {
-      return 'window.unityInstance.SendMessage 不可用';
-    }
-    return '';
+  /** 内部就绪判断：宿主桥与 SDK 都必须存在 */
+  $isReady: function () {
+    return (
+      typeof window !== 'undefined' &&
+      'H5NativeBridge' in window &&
+      Boolean(window.H5NativeBridge) &&
+      Boolean(window.TianmaH5SDK)
+    );
   },
-
-  /** C 字符串指针转 JS 字符串；空指针或越界返回空串，交给 SDK 按非法路径 / 参数拒绝 */
-  $cString: function (ptr) {
-    if (!ptr || ptr < 0 || ptr >= HEAPU8.length) return '';
-    return UTF8ToString(ptr, HEAPU8.length - ptr);
-  },
-
-  /** 取 WASM 内存区间；空文件只允许 0/0，其余只做地址边界校验 */
-  $heapView: function (ptr, length) {
-    // ptr/length 必须同时为 0 或同时非 0，避免把 0 当合法地址或漏判长度
-    if (
-      ptr < 0 ||
-      length < 0 ||
-      (ptr === 0) !== (length === 0) ||
-      ptr + length > HEAPU8.length
-    ) {
-      throw new Error('WASM 内存地址非法');
-    }
-    return HEAPU8.subarray(ptr, ptr + length);
-  },
-
-  // ===== 2. sync 入口 =====
 
   /** 返回宿主注入的 gameId；未就绪或异常返回 -1 */
   getGameId: function () {
-    return syncCall(-1, function (sdk) {
-      var result = sdk.getGameId();
-      return result && result.ok ? result.data : -1;
-    });
-  },
-
-  getUid: function () {
-    return syncCall(-1, function (sdk) {
-      var result = sdk.getUid();
-      return result && result.ok ? result.data : -1;
-    });
-  },
-
-  isOnlyBuyOnce: function (productJson) {
-    return syncCall(0, function (sdk) {
-      var result = sdk.isOnlyBuyOnce(JSON.parse(cString(productJson)));
-      return result && result.ok && result.data ? 1 : 0;
-    });
-  },
-
-  // ===== 3. control 入口 =====
-
-  /** C# 调用：释放下载缓冲。ptr 的归属与生命周期由 C# 决定 */
-  freeDownloadBuffer: function (ptr) {
-    if (ptr <= 0 || ptr >= HEAPU8.length) return;
+    if (!isReady()) {
+      sendBridgeError();
+      return -1;
+    }
     try {
-      _free(ptr);
+      var result = window.TianmaH5SDK.getGameId();
+      return result && result.ok ? result.data : -1;
     } catch (error) {
-      console.error('[TianmaH5SDK] freeDownloadBuffer failed:', error);
+      sendBridgeError(error);
+      return -1;
     }
   },
 
-  // ===== 4. async-json 入口 =====
+  getUid: function () {
+    if (!isReady()) {
+      sendBridgeError();
+      return -1;
+    }
+    try {
+      var result = window.TianmaH5SDK.getUid();
+      return result && result.ok ? result.data : -1;
+    } catch (error) {
+      sendBridgeError(error);
+      return -1;
+    }
+  },
 
-  getProducts: function (requestId) {
-    tianmaPromise(requestId, function (sdk) {
+  init: function () {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    try {
+      window.TianmaH5SDK.init(function (result) {
+        Send2Unity('OnInit', result);
+      });
+    } catch (error) {
+      sendBridgeError(error);
+    }
+  },
+
+  recordPlay: function (procedureId, procedureName) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    try {
+      window.TianmaH5SDK.recordPlay(
+        procedureId,
+        UTF8ToString(procedureName),
+        function (result) {
+          Send2Unity('OnRecordPlay', result);
+        },
+      );
+    } catch (error) {
+      sendBridgeError(error);
+    }
+  },
+
+  getProducts: function () {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnGetProducts', function (sdk) {
       return sdk.getProducts();
     });
   },
 
-  getExchangeCoins: function (requestId) {
-    tianmaPromise(requestId, function (sdk) {
+  getExchangeCoins: function () {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnGetExchangeCoins', function (sdk) {
       return sdk.getExchangeCoins();
     });
   },
 
-  getBalance: function (requestId) {
-    tianmaPromise(requestId, function (sdk) {
+  getBalance: function () {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnGetBalance', function (sdk) {
       return sdk.getBalance();
     });
   },
 
-  getPurchaseCounts: function (requestId) {
-    tianmaPromise(requestId, function (sdk) {
+  getPurchaseCounts: function () {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnGetPurchaseCounts', function (sdk) {
       return sdk.getPurchaseCounts();
     });
   },
 
-  isAlreadyBought: function (productId, requestId) {
-    tianmaPromise(requestId, function (sdk) {
-      return sdk.isAlreadyBought(cString(productId));
+  isAlreadyBought: function (productId) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnIsAlreadyBought', function (sdk) {
+      return sdk.isAlreadyBought(UTF8ToString(productId));
     });
   },
 
-  exchangeCoin: function (coinId, count, requestId) {
-    tianmaPromise(requestId, function (sdk) {
+  isOnlyBuyOnce: function (productJson) {
+    if (!isReady()) {
+      sendBridgeError();
+      return 0;
+    }
+    try {
+      var product = JSON.parse(UTF8ToString(productJson));
+      var result = window.TianmaH5SDK.isOnlyBuyOnce(product);
+      return result && result.ok && result.data ? 1 : 0;
+    } catch (error) {
+      sendBridgeError(error);
+      return 0;
+    }
+  },
+
+  exchangeCoin: function (coinId, count) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnExchangeCoin', function (sdk) {
       return sdk.exchangeCoin(coinId, count);
     });
   },
 
-  buyGoods: function (goodsId, count, requestId) {
-    tianmaPromise(requestId, function (sdk) {
+  buyGoods: function (goodsId, count) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnBuyGoods', function (sdk) {
       return sdk.buyGoods(goodsId, count);
     });
   },
 
-  getPayOrderStatus: function (orderId, requestId) {
-    tianmaPromise(requestId, function (sdk) {
+  getPayOrderStatus: function (orderId) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnGetPayOrderStatus', function (sdk) {
       return sdk.getPayOrderStatus(orderId);
     });
   },
 
   // H5 对外 openCharge 无参数；金额由 H5 桥内部固定传 0
-  openCharge: function (requestId) {
-    tianmaPromise(requestId, function (sdk) {
+  openCharge: function () {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnOpenCharge', function (sdk) {
       return sdk.openCharge();
     });
   },
 
-  payProduct: function (productId, name, image, requestId) {
-    tianmaPromise(requestId, function (sdk) {
+  payProduct: function (productId, name, image) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnPayProduct', function (sdk) {
       return sdk.payProduct(
-        cString(productId),
-        cString(name),
-        cString(image)
+        UTF8ToString(productId),
+        name ? UTF8ToString(name) : '',
+        image ? UTF8ToString(image) : '',
       );
     });
   },
 
-  uploadFromMemory: function (content, length, relativePath, requestId) {
-    tianmaPromise(requestId, function (sdk) {
-      var blob = new Blob([heapView(content, length)]);
-      return sdk.uploadFromMemory(blob, cString(relativePath));
-    });
-  },
-
-  uploadFromLocal: function (relativePath, requestId) {
-    tianmaPromise(requestId, function (sdk) {
-      return sdk.uploadFromLocal(cString(relativePath));
-    });
-  },
-
-  downloadToLocal: function (relativePath, requestId) {
-    tianmaPromise(requestId, function (sdk) {
-      return sdk.downloadToLocal(cString(relativePath));
-    });
-  },
-
-  hasUploaded: function (relativePath, requestId) {
-    tianmaPromise(requestId, function (sdk) {
-      return sdk.hasUploaded(cString(relativePath));
-    });
-  },
-
-  removeUploadedFile: function (relativePath, requestId) {
-    tianmaPromise(requestId, function (sdk) {
-      return sdk.removeUploadedFile(cString(relativePath));
-    });
-  },
-
-  removeLocal: function (relativePath, requestId) {
-    tianmaPromise(requestId, function (sdk) {
-      return sdk.removeLocal(cString(relativePath));
-    });
-  },
-
-  writeLocal: function (content, length, relativePath, requestId) {
-    tianmaPromise(requestId, function (sdk) {
-      var blob = new Blob([heapView(content, length)]);
-      return sdk.writeLocal(cString(relativePath), blob);
-    });
-  },
-
-  hasLocal: function (relativePath, requestId) {
-    tianmaPromise(requestId, function (sdk) {
-      return sdk.hasLocal(cString(relativePath));
-    });
-  },
-
-  createFolder: function (relativePath, requestId) {
-    tianmaPromise(requestId, function (sdk) {
-      return sdk.createFolder(cString(relativePath));
-    });
-  },
-
-  removeFolder: function (relativePath, requestId) {
-    tianmaPromise(requestId, function (sdk) {
-      return sdk.removeFolder(cString(relativePath));
-    });
-  },
-
-  getFolder: function (relativePath, requestId) {
-    tianmaPromise(requestId, function (sdk) {
-      return sdk.getFolder(cString(relativePath));
-    });
-  },
-
-  // ===== 5. async-callback 入口 =====
-
-  init: function (requestId) {
-    tianmaCallback(requestId, function (sdk, resolve) {
-      sdk.init(resolve);
-    });
-  },
-
-  recordPlay: function (procedureId, procedureName, requestId) {
-    tianmaCallback(requestId, function (sdk, resolve) {
-      sdk.recordPlay(procedureId, cString(procedureName), resolve);
-    });
-  },
-
-  // ===== 6. async-bytes 入口 =====
-
-  downloadToMemory: function (relativePath, requestId) {
-    tianmaBlobPromise(requestId, function (sdk) {
-      return sdk.downloadToMemory(cString(relativePath));
-    });
-  },
-
-  readLocal: function (relativePath, requestId) {
-    tianmaBlobPromise(requestId, function (sdk) {
-      return sdk.readLocal(cString(relativePath));
-    });
-  },
-
-  // ===== 7. 通道与回传 helper =====
-
-  /** 异步接口（结果 JSON）：就绪检查、异常与 Promise 结果都在这里回传 */
-  $tianmaPromise: function (requestId, task) {
-    if (!envReady(requestId, sendBridgeError)) return;
-    try {
-      Promise.resolve(task(window.TianmaH5SDK))
-        .then(function (result) {
-          sendResult(requestId, result);
-        })
-        .catch(function (error) {
-          sendBridgeError(requestId, error);
-        });
-    } catch (error) {
-      failAsync(sendBridgeError, requestId, error);
+  uploadFromMemory: function (content, length, relativePath) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
     }
-  },
-
-  /** 回调式接口（init / recordPlay）：把 callback 包成 Promise 后走 JSON 通道 */
-  $tianmaCallback: function (requestId, task) {
-    tianmaPromise(requestId, function (sdk) {
-      return new Promise(function (resolve) {
-        task(sdk, resolve);
+    try {
+      var bytes = HEAPU8.slice(content, content + length);
+      var blob = new Blob([bytes]);
+      var path = UTF8ToString(relativePath);
+      tianmaPromise('OnUploadFromMemory', function (sdk) {
+        return sdk.uploadFromMemory(blob, path);
       });
-    });
-  },
-
-  /** 字节接口（结果 Blob）：就绪检查、异常与 Promise 结果都走字节通道 */
-  $tianmaBlobPromise: function (requestId, task) {
-    if (!envReady(requestId, sendBlobFailure)) return;
-    try {
-      Promise.resolve(task(window.TianmaH5SDK))
-        .then(function (result) {
-          sendBlobResult(requestId, result);
-        })
-        .catch(function (error) {
-          sendBlobFailure(requestId, error);
-        });
     } catch (error) {
-      failAsync(sendBlobFailure, requestId, error);
+      sendBridgeError(error);
     }
   },
 
-  /** 环境就绪门禁：未就绪时异步回具体缺失项并返回 false */
-  $envReady: function (requestId, sendError) {
-    var missing = missingEnv();
-    if (!missing) return true;
-    failAsync(sendError, requestId, new Error(missing));
-    return false;
-  },
-
-  /** 异步派发错误，保证回调不在 native 调用栈内执行 */
-  $failAsync: function (sendError, requestId, error) {
-    Promise.resolve().then(function () {
-      sendError(requestId, error);
+  uploadFromLocal: function (relativePath) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnUploadFromLocal', function (sdk) {
+      return sdk.uploadFromLocal(UTF8ToString(relativePath));
     });
   },
 
-  /** 桥 / SDK 未就绪或调用异常时的统一文案 */
-  $bridgeErrorMessage: function (error) {
-    return error && error.message ? String(error.message) : 'SDK 桥不可用';
+  downloadToMemory: function (relativePath) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    try {
+      var path = UTF8ToString(relativePath);
+      sendBlobPointer('OnDownloadToMemory', window.TianmaH5SDK.downloadToMemory(path));
+    } catch (error) {
+      sendBridgeError(error);
+    }
   },
 
-  /**
-   * 普通接口错误：`{ ok: false, code: -101, message }` 回给该次调用。
-   *
-   * `error` 可为 undefined；同步 getter 等没有归属的调用 `requestId` 传 `0`，
-   * 由 C# 交给 `Init` 注册的全局错误回调。
-   */
-  $sendBridgeError: function (requestId, error) {
-    sendResult(requestId, {
+  /** C# 复制完下载缓冲后释放 H5 堆内存 */
+  freeDownloadBuffer: function (ptr) {
+    try {
+      var free = typeof _free === 'function' ? _free : Module._free;
+      if (ptr && free) free(ptr);
+    } catch (error) {
+      console.warn('[TianmaH5SDK] freeDownloadBuffer failed:', error);
+    }
+  },
+
+  downloadToLocal: function (relativePath) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnDownloadToLocal', function (sdk) {
+      return sdk.downloadToLocal(UTF8ToString(relativePath));
+    });
+  },
+
+  removeUploadedFile: function (relativePath) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnRemoveUploadedFile', function (sdk) {
+      return sdk.removeUploadedFile(UTF8ToString(relativePath));
+    });
+  },
+
+  removeLocal: function (relativePath) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnRemoveLocal', function (sdk) {
+      return sdk.removeLocal(UTF8ToString(relativePath));
+    });
+  },
+
+  writeLocal: function (content, length, relativePath) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    try {
+      var bytes = HEAPU8.slice(content, content + length);
+      var blob = new Blob([bytes]);
+      var path = UTF8ToString(relativePath);
+      tianmaPromise('OnWriteLocal', function (sdk) {
+        return sdk.writeLocal(path, blob);
+      });
+    } catch (error) {
+      sendBridgeError(error);
+    }
+  },
+
+  readLocal: function (relativePath) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    try {
+      var path = UTF8ToString(relativePath);
+      sendBlobPointer('OnReadLocal', window.TianmaH5SDK.readLocal(path));
+    } catch (error) {
+      sendBridgeError(error);
+    }
+  },
+
+  hasLocal: function (relativePath) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnHasLocal', function (sdk) {
+      return sdk.hasLocal(UTF8ToString(relativePath));
+    });
+  },
+
+  createFolder: function (relativePath) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnCreateFolder', function (sdk) {
+      return sdk.createFolder(UTF8ToString(relativePath));
+    });
+  },
+
+  removeFolder: function (relativePath) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnRemoveFolder', function (sdk) {
+      return sdk.removeFolder(UTF8ToString(relativePath));
+    });
+  },
+
+  getFolder: function (relativePath) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    tianmaPromise('OnGetFolder', function (sdk) {
+      return sdk.getFolder(UTF8ToString(relativePath));
+    });
+  },
+
+  /** 只负责执行结果回传，具体 SDK 方法由每个接口自己调用 */
+  $tianmaPromise: function (receiver, task) {
+    if (!isReady()) {
+      sendBridgeError();
+      return;
+    }
+    var sdk = window.TianmaH5SDK;
+
+    try {
+      Promise.resolve(task(sdk))
+        .then(function (result) {
+          Send2Unity(receiver, result);
+        })
+        .catch(function (error) {
+          sendBridgeError(error);
+        });
+    } catch (error) {
+      sendBridgeError(error);
+    }
+  },
+
+  /** 统一错误回传：桥 / SDK 未就绪、参数转换或 SDK 调用异常 */
+  $sendBridgeError: function (error) {
+    var message =
+      error && error.message
+        ? String(error.message)
+        : 'SDK 桥不可用';
+    Send2Unity('OnSDKBridgeError', {
       ok: false,
       code: -101,
-      message: bridgeErrorMessage(error),
+      message: message,
     });
   },
 
-  /** 字节接口异常：统一转 -101、ptr=0 的紧凑错误 */
-  $sendBlobFailure: function (requestId, error) {
-    sendBlobError(requestId, -101, 0, bridgeErrorMessage(error));
-  },
-
-  /** 字节通道错误编码：`e|code|ptr|message`；ptr 交回 C# 统一释放 */
-  $sendBlobError: function (requestId, code, ptr, message) {
-    sendResultText(requestId, 'e|' + code + '|' + ptr + '|' + message);
-  },
-
-  /** 对象结果：JSON 化后回传 */
-  $sendResult: function (requestId, result) {
-    sendResultText(requestId, JSON.stringify(result));
-  },
-
-  /**
-   * JS → C# 的唯一回传出口：`requestId|结果` 交给接收器的 `OnResult`。
-   *
-   * requestId 是纯数字，C# 按第一个 `|` 切分，结果里出现 `|` 不受影响；
-   * 依赖 Unity 模板暴露的 `window.unityInstance`，缺失或 SendMessage 失败时
-   * 记录 console.error 并返回 false，由调用方决定是否回收资源。
-   */
-  $sendResultText: function (requestId, text) {
-    if (!window.unityInstance) {
-      console.error(
-        '[TianmaH5SDK] window.unityInstance 缺失，结果丢弃 requestId=' +
-          requestId,
-      );
-      return false;
-    }
+  $Send2Unity: function (receiver, result) {
+    if (!window.unityInstance) return false;
     try {
       window.unityInstance.SendMessage(
         'TianmaH5SDKReceiver',
-        'OnResult',
-        requestId + '|' + text,
+        receiver,
+        JSON.stringify(result),
       );
       return true;
     } catch (error) {
-      console.error(
-        '[TianmaH5SDK] SendMessage failed requestId=' + requestId + ':',
-        error,
-      );
+      console.warn('[TianmaH5SDK] SendMessage failed:', error);
       return false;
     }
   },
 
-  /** 同步 getter：未就绪或异常时异步回全局错误并返回 fallback */
-  $syncCall: function (fallback, task) {
-    if (!envReady(0, sendBridgeError)) return fallback;
-    try {
-      return task(window.TianmaH5SDK);
-    } catch (error) {
-      failAsync(sendBridgeError, 0, error);
-      return fallback;
-    }
-  },
-
-  /** 分块把 Blob 写进 WASM 堆，避免整块 ArrayBuffer 拷贝 */
-  $writeBlobToHeap: function (blob, ptr) {
-    var size = blob.size;
-    if (size === 0) return Promise.resolve();
-    if (ptr < 0 || ptr + size > HEAPU8.length) {
-      return Promise.reject(new Error('WASM 堆空间不足'));
-    }
-    if (typeof blob.stream !== 'function') {
-      return blob.arrayBuffer().then(function (buffer) {
-        // 回退路径同样校验实际长度，避免偏短时按声明大小回传
-        if (buffer.byteLength !== size) {
-          throw new Error('Blob 数据长度与声明大小不一致');
-        }
-        HEAPU8.set(new Uint8Array(buffer), ptr);
-      });
-    }
-    var reader = blob.stream().getReader();
-    var offset = ptr;
-    function pump() {
-      return reader.read().then(function (chunk) {
-        if (chunk.done) {
-          // 流提前结束：按声明大小回传会让 C# 读到未初始化内存
-          if (offset !== ptr + size) {
-            throw new Error('Blob 数据不足声明大小');
-          }
+  /** Blob 写入 WASM 堆，把 ptr + length 回传 C# */
+  $sendBlobPointer: function (receiver, promise) {
+    Promise.resolve(promise)
+      .then(function (result) {
+        if (!result || !result.ok) {
+          Send2Unity(receiver, result);
           return;
         }
-        if (offset + chunk.value.length > ptr + size) {
-          throw new Error('Blob 数据超出声明大小');
+        var blob = result.data;
+        if (!blob || typeof blob.arrayBuffer !== 'function') {
+          Send2Unity(receiver, {
+            ok: false,
+            code: -999,
+            message: '文件数据非法',
+          });
+          return;
         }
-        HEAPU8.set(chunk.value, offset);
-        offset += chunk.value.length;
-        return pump();
-      });
-    }
-    return pump();
-  },
-
-  /** 字节结果：Blob 写入 WASM 堆并回传 `ptr|length`，内部失败转 `e|code|ptr|message` */
-  $sendBlobResult: function (requestId, result) {
-    if (!result || !result.ok) {
-      sendBlobError(
-        requestId,
-        result && typeof result.code === 'number' ? result.code : -999,
-        0,
-        result && result.message ? result.message : '下载失败',
-      );
-      return;
-    }
-    var blob = result.data;
-    if (!blob || typeof blob.arrayBuffer !== 'function') {
-      sendBlobError(requestId, -999, 0, '文件数据非法');
-      return;
-    }
-    var ptr = 0;
-    try {
-      if (blob.size > 0) {
-        // `_malloc` 由 __deps 的 'malloc' 链接，契约保证可用
-        ptr = _malloc(blob.size);
-        if (!ptr) throw new Error('WASM malloc 失败');
-      }
-    } catch (error) {
-      sendBlobError(requestId, -101, ptr, bridgeErrorMessage(error));
-      return;
-    }
-    // 堆只由 C# 释放：写堆失败时把 ptr 放进错误载荷交回 C# 统一处理
-    try {
-      writeBlobToHeap(blob, ptr).then(
-        function () {
-          // 投递失败只记录错误；堆地址仍归 C#，泄漏按协议接受
-          if (!sendResultText(requestId, ptr + '|' + blob.size)) {
-            console.error(
-              '[TianmaH5SDK] 字节结果投递失败，堆地址未回收:',
-              ptr,
-            );
+        return blob.arrayBuffer().then(function (buffer) {
+          var bytes = new Uint8Array(buffer);
+          var ptr = 0;
+          try {
+            if (bytes.length > 0) {
+              var malloc =
+                typeof _malloc === 'function' ? _malloc : Module._malloc;
+              var free =
+                typeof _free === 'function' ? _free : Module._free;
+              if (!malloc || !free) throw new Error('WASM 堆分配不可用');
+              ptr = malloc(bytes.length);
+              if (!ptr) throw new Error('WASM malloc 失败');
+              HEAPU8.set(bytes, ptr);
+            }
+            var sent = Send2Unity(receiver, {
+              ok: true,
+              data: { ptr: ptr, length: bytes.length },
+            });
+            if (!sent) throw new Error('Unity 实例不可用');
+          } catch (error) {
+            var free =
+              typeof _free === 'function' ? _free : Module._free;
+            if (ptr && free) free(ptr);
+            throw error;
           }
-        },
-        function (error) {
-          sendBlobError(requestId, -101, ptr, bridgeErrorMessage(error));
-        },
-      );
-    } catch (error) {
-      // writeBlobToHeap 同步抛错（如 blob.stream() 不可用）也把 ptr 交回 C#
-      sendBlobError(requestId, -101, ptr, bridgeErrorMessage(error));
-    }
+        });
+      })
+      .catch(function (error) {
+        sendBridgeError(error);
+      });
   },
 
-  getGameId__deps: ['$syncCall'],
-  getUid__deps: ['$syncCall'],
-  isOnlyBuyOnce__deps: ['$cString', '$syncCall'],
+  getGameId__deps: ['$isReady', '$sendBridgeError'],
+  getUid__deps: ['$isReady', '$sendBridgeError'],
+  init__deps: ['$isReady', '$Send2Unity', '$sendBridgeError'],
+  recordPlay__deps: ['$isReady', '$Send2Unity', '$sendBridgeError'],
+  getProducts__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  getExchangeCoins__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  getBalance__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  getPurchaseCounts__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  isAlreadyBought__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  isOnlyBuyOnce__deps: ['$isReady', '$sendBridgeError'],
+  exchangeCoin__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  buyGoods__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  getPayOrderStatus__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  openCharge__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  payProduct__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  uploadFromMemory__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  uploadFromLocal__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  downloadToMemory__deps: ['$isReady', '$sendBridgeError', '$sendBlobPointer'],
+  downloadToLocal__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  removeUploadedFile__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  removeLocal__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  writeLocal__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  readLocal__deps: ['$isReady', '$sendBridgeError', '$sendBlobPointer'],
+  hasLocal__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  createFolder__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  removeFolder__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
+  getFolder__deps: ['$isReady', '$sendBridgeError', '$tianmaPromise'],
   freeDownloadBuffer__deps: ['free'],
-  getProducts__deps: ['$tianmaPromise'],
-  getExchangeCoins__deps: ['$tianmaPromise'],
-  getBalance__deps: ['$tianmaPromise'],
-  getPurchaseCounts__deps: ['$tianmaPromise'],
-  isAlreadyBought__deps: ['$cString', '$tianmaPromise'],
-  exchangeCoin__deps: ['$tianmaPromise'],
-  buyGoods__deps: ['$tianmaPromise'],
-  getPayOrderStatus__deps: ['$tianmaPromise'],
-  openCharge__deps: ['$tianmaPromise'],
-  payProduct__deps: ['$cString', '$tianmaPromise'],
-  uploadFromMemory__deps: ['$cString', '$heapView', '$tianmaPromise'],
-  uploadFromLocal__deps: ['$cString', '$tianmaPromise'],
-  downloadToLocal__deps: ['$cString', '$tianmaPromise'],
-  hasUploaded__deps: ['$cString', '$tianmaPromise'],
-  removeUploadedFile__deps: ['$cString', '$tianmaPromise'],
-  removeLocal__deps: ['$cString', '$tianmaPromise'],
-  writeLocal__deps: ['$cString', '$heapView', '$tianmaPromise'],
-  hasLocal__deps: ['$cString', '$tianmaPromise'],
-  createFolder__deps: ['$cString', '$tianmaPromise'],
-  removeFolder__deps: ['$cString', '$tianmaPromise'],
-  getFolder__deps: ['$cString', '$tianmaPromise'],
-  init__deps: ['$tianmaCallback'],
-  recordPlay__deps: ['$cString', '$tianmaCallback'],
-  downloadToMemory__deps: ['$cString', '$tianmaBlobPromise'],
-  readLocal__deps: ['$cString', '$tianmaBlobPromise'],
-  $sendResult__deps: ['$sendResultText'],
-  $sendBridgeError__deps: ['$sendResult', '$bridgeErrorMessage'],
-  $sendBlobFailure__deps: ['$sendBlobError', '$bridgeErrorMessage'],
-  $sendBlobError__deps: ['$sendResultText'],
-  $envReady__deps: ['$missingEnv', '$failAsync'],
-  $syncCall__deps: ['$envReady', '$failAsync', '$sendBridgeError'],
-  $sendBlobResult__deps: ['$sendBlobError', '$sendResultText', '$bridgeErrorMessage', '$writeBlobToHeap', 'malloc'],
-  $tianmaPromise__deps: ['$envReady', '$failAsync', '$sendResult', '$sendBridgeError'],
-  $tianmaCallback__deps: ['$tianmaPromise'],
-  $tianmaBlobPromise__deps: ['$envReady', '$failAsync', '$sendBlobResult', '$sendBlobFailure'],
+  $sendBridgeError__deps: ['$Send2Unity'],
+  $sendBlobPointer__deps: ['$Send2Unity', '$sendBridgeError', 'malloc', 'free'],
+  $tianmaPromise__deps: ['$isReady', '$Send2Unity', '$sendBridgeError'],
 
 });

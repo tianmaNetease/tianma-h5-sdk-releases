@@ -1,22 +1,12 @@
 # 天马 H5 SDK
 
 正式版：`1.0.0`
-测试版：`1.0.1-beta.11`
+测试版：`1.0.1-beta.12`
 
-这是一个私有产物仓库。本文说明如何获取访问权限、在线 / 离线安装对应平台产物；
+这是一个公开产物仓库。本文说明在线 / 离线安装对应平台产物；
 SDK 能力、接口、流程与错误码见每个包内的 `README.md` 与 `SDK.md`。
 
-## 1. 获取仓库访问
-
-仓库是私有的，下载 zip 或在线安装前需要：
-
-- 让仓库管理员把你加为 collaborator（`Read` 权限即可下载）
-- Unity 在线安装还需要本机 Git 能访问私有仓库：
-  - 推荐 SSH：把公钥加到 GitHub，`ssh -T git@github.com` 能看到账号名
-  - 或 HTTPS：用 Git Credential Manager 保存 GitHub 凭据
-- 终端能成功 `git clone` 本仓库后，Unity Package Manager 才能读取
-
-## 2. 在线安装（推荐）
+## 1. 在线安装（推荐）
 
 ### Unity WebGL（UPM Git URL）
 
@@ -32,9 +22,11 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/release
 https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/beta
 ```
 
-锁死具体版本（不自动升级）改用版本目录，如 `?path=/unity/1.0.0`（正式）或 `?path=/unity/1.0.1-beta.11`（beta）。
+锁死具体版本（不自动升级）改用版本目录，如 `?path=/unity/1.0.0`（正式）或 `?path=/unity/1.0.1-beta.12`（beta）。
 
 ### npm
+
+npm 包公开发布在 GitHub Packages。
 
 正式版（latest）：
 
@@ -54,7 +46,14 @@ npm install @tianmanetease/tianma-h5-sdk-release@beta
 npm install @tianmanetease/tianma-h5-sdk-release@<版本号>
 ```
 
-## 3. 离线安装
+GitHub Packages 安装前需在 `~/.npmrc` 或项目 `.npmrc` 配置 GitHub token（即使包公开）：
+
+```text
+//npm.pkg.github.com/:_authToken=<你的 GitHub token>
+@tianmanetease:registry=https://npm.pkg.github.com
+```
+
+## 2. 离线安装
 
 每个版本对应一个 `v<version>` tag，三个平台的离线包在 GitHub Releases：
 
@@ -63,34 +62,21 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases
 ```
 
 - 正式版（release）：`v1.0.0`
-- 测试版（beta）：`v1.0.1-beta.11`
+- 测试版（beta）：`v1.0.1-beta.12`
 
 | 平台 | 资产 | 用途 |
 |---|---|---|
 | H5 页面 | `h5.zip` | 无构建静态页面 |
-| npm | `tianmanetease-tianma-h5-sdk-release-1.0.1-beta.11.tgz` | Vite / webpack / Rollup 工程 |
+| npm | `tianmanetease-tianma-h5-sdk-release-1.0.1-beta.12.tgz` | Vite / webpack / Rollup 工程 |
 | Unity WebGL | `unity.zip` | UPM 离线安装 |
+
+npm 建议直接用上面的在线指定版本命令；tgz 仅用于完全离线环境。
 
 ### H5 页面
 
 1. 下载并解压 `h5.zip`
 2. 把 `index.iife.js` 放到页面可访问的静态目录
 3. 按包内 `README.md` 引入并初始化
-
-### npm
-
-1. 下载 `tianmanetease-tianma-h5-sdk-release-1.0.1-beta.11.tgz`，放到任意目录
-2. 在业务工程安装（把 `<tgz 所在目录>` 换成实际路径）：
-
-   ```bash
-   npm install <tgz 所在目录>/tianmanetease-tianma-h5-sdk-release-1.0.1-beta.11.tgz
-   ```
-
-3. 从包根导入：
-
-   ```js
-   import { init } from '@tianmanetease/tianma-h5-sdk-release'
-   ```
 
 ### Unity WebGL
 
@@ -113,7 +99,7 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases
 
 安装后还需要把包内 `Runtime/Plugins/WebGL/index.iife.js` 复制到 WebGL 模板，并在模板页面加载 SDK；具体步骤见包内 `README.md`。
 
-## 4. 包内文档
+## 3. 包内文档
 
 每个平台包内都有：
 

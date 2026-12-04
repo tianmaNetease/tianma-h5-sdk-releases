@@ -116,6 +116,14 @@ npm install <tgz 所在目录>/tianmanetease-tianma-h5-sdk-release-1.0.1.tgz
 - `README.md`：该平台的产物结构、安装、启动与特殊处理
 - `SDK.md`：初始化、文件服务、商城、错误码等完整能力说明
 
+## 相关工具
+
+### Video Transfer Tool v1.0.0
+
+Windows 视频转码工具，把 MP4 转成 H.265 / 25fps / 2Mbps / AAC 128kbps。
+
+下载：[video-transfer-tool-v1.0.0](https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases/tag/video-transfer-tool-v1.0.0)
+
 ## 目录
 
 ```text

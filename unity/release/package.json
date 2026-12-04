@@ -1,6 +1,6 @@
 {
   "name": "com.netease.tianma.h5sdk",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "displayName": "Tianma H5 SDK",
   "description": "Tianma H5 SDK for Unity WebGL",
   "unity": "2019.4",
@@ -10,7 +10,10 @@
     "h5"
   ],
   "author": {
-    "name": "tianmaNetease",
-    "url": "https://github.com/tianmaNetease"
+    "name": "tianmaNetease"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tianmaNetease/tianma-h5-sdk-releases.git"
   }
 }

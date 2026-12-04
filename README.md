@@ -61,8 +61,10 @@ GitHub Packages 安装前需在 `~/.npmrc` 或项目 `.npmrc` 配置 GitHub toke
 https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases
 ```
 
-- 正式版（release）：`v1.0.0`
-- 测试版（beta）：`v1.0.1-beta.12`
+- 正式版（release）：tag `v1.0.0`（版本号 `1.0.0`）
+- 测试版（beta）：tag `v1.0.1-beta.12`（版本号 `1.0.1-beta.12`）
+
+GitHub Release 的 tag 统一带 `v` 前缀（如 `v1.0.0`）；版本号、`unity/<version>` 目录和 npm 包版本本身不带 `v`。
 
 | 平台 | 资产 | 用途 |
 |---|---|---|
@@ -77,6 +79,14 @@ npm 建议直接用上面的在线指定版本命令；tgz 仅用于完全离线
 1. 下载并解压 `h5.zip`
 2. 把 `index.iife.js` 放到页面可访问的静态目录
 3. 按包内 `README.md` 引入并初始化
+
+### npm
+
+完全离线环境下载 `tianmanetease-tianma-h5-sdk-release-1.0.1-beta.12.tgz` 后本地安装：
+
+```bash
+npm install <tgz 所在目录>/tianmanetease-tianma-h5-sdk-release-1.0.1-beta.12.tgz
+```
 
 ### Unity WebGL
 

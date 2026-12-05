@@ -120,7 +120,7 @@ npm install <tgz 所在目录>/tianmanetease-tianma-h5-sdk-release-1.0.1.tgz
 
 ### Video Transfer Tool v1.0.0
 
-Windows 视频转码工具，把 MP4 转成 H.265 / 25fps / 2Mbps / AAC 128kbps。
+Windows 视频转码工具，自动优化视频格式与文件体积，提升客户端播放流畅度。
 
 下载：[video-transfer-tool-v1.0.0](https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases/tag/video-transfer-tool-v1.0.0)
 

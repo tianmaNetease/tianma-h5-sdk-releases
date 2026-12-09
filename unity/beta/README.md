@@ -1,6 +1,6 @@
 # 天马 H5 SDK（Unity WebGL）
 
-版本：`1.0.1-beta.12`
+版本：`1.0.1-beta.13`
 
 这个包是 H5 SDK 的 Unity WebGL 适配层。  
 能力、参数、返回结构和业务流程以 [`SDK.md`](SDK.md) 为准；本文只说明 Unity 侧产物、启动方式和桥接的特殊处理。

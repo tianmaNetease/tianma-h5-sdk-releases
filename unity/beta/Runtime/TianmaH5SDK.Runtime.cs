@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Runtime.InteropServices;
 using UnityEngine;
 
@@ -84,32 +83,66 @@ public static partial class TianmaH5SDK
             return;
         }
         var separator = payload.IndexOf('|');
-        if (separator <= 0 || !uint.TryParse(payload.Substring(0, separator), out var requestId))
+        if (separator <= 0 || !TryParseUInt(payload, 0, separator, out var requestId))
         {
             ReportBridgeError(payload);
             return;
         }
-        var result = payload.Substring(separator + 1);
-        if (requestId == 0) ReportBridgeError(result);
-        else Complete(requestId, result);
+        var offset = separator + 1;
+        if (requestId == 0) DispatchGlobalPayload(payload, offset);
+        else Complete(requestId, payload, offset);
+    }
+
+    /// <summary>无分配比较 payload[offset..] 是否与目标字符串完全相等</summary>
+    private static bool MatchesSegment(string payload, int offset, string expected)
+    {
+        return payload.Length - offset == expected.Length &&
+            string.CompareOrdinal(payload, offset, expected, 0, expected.Length) == 0;
+    }
+
+    /// <summary>处理 requestId=0 的全局通道：宿主常驻事件或无归属桥错误</summary>
+    private static void DispatchGlobalPayload(string payload, int offset)
+    {
+        if (MatchesSegment(payload, offset, "event:postGameReplay"))
+        {
+            _onPostGameReplay?.Invoke();
+            return;
+        }
+        if (MatchesSegment(payload, offset, "event:postGameStoryTree"))
+        {
+            _onPostGameStoryTree?.Invoke();
+            return;
+        }
+        if (MatchesSegment(payload, offset, "event:trialPaused"))
+        {
+            _onTrialPaused?.Invoke();
+            return;
+        }
+        if (MatchesSegment(payload, offset, "event:trialResumed"))
+        {
+            _onTrialResumed?.Invoke();
+            return;
+        }
+        ReportBridgeError(payload.Substring(offset));
     }
 
     /// <summary>按 requestId 完成调用：移除登记后按结果类型回调</summary>
-    private static void Complete(uint requestId, string result)
+    private static void Complete(uint requestId, string payload, int offset)
     {
         PendingCall pending;
         if (!Pending.TryGetValue(requestId, out pending))
         {
-            ReportOrphanResult(result);
+            ReportOrphanResult(payload, offset);
             return;
         }
         Pending.Remove(requestId);
         if (pending.Result != null)
         {
-            pending.Result(result);
+            if (ReferenceEquals(pending.Result, DiscardResult)) return;
+            pending.Result(payload.Substring(offset));
             return;
         }
-        if (pending.Memory != null) DispatchMemoryResult(result, pending.Memory);
+        if (pending.Memory != null) DispatchMemoryResult(payload, offset, pending.Memory);
     }
 
     /// <summary>字节结果堆释放的统一出口：只有拿到有效正地址才释放</summary>
@@ -121,45 +154,24 @@ public static partial class TianmaH5SDK
     /// <summary>
     /// 挂起表中没有对应请求的孤立结果：字节结果里还带着 WASM 堆指针，先释放再报错
     /// </summary>
-    private static void ReportOrphanResult(string result)
+    private static void ReportOrphanResult(string text, int offset)
     {
         // 错误载荷 `e|code|ptr|message` 里的堆地址也要释放
-        if (TryParseMemoryError(result, out _, out var errorPtr, out _))
+        if (TryParseMemoryError(text, offset, out _, out var errorPtr, out _))
         {
             FreeDownloadBuffer(errorPtr);
-            ReportBridgeError(result);
+            ReportBridgeError(text.Substring(offset));
             return;
         }
 
-        var split = result.IndexOf('|');
+        var split = text.IndexOf('|', offset);
         int ptr;
         // 先解析前导 ptr：长度缺失 / 非法时也要释放，避免畸形 `ptr|length` 泄漏堆
-        if (
-            split > 0 &&
-            int.TryParse(
-                result.Substring(0, split),
-                NumberStyles.Integer,
-                CultureInfo.InvariantCulture,
-                out ptr
-            )
-        )
+        if (split > offset && TryParseInt(text, offset, split - offset, out ptr))
         {
             FreeDownloadBuffer(ptr);
         }
-        ReportBridgeError(result);
-    }
-
-    /// <summary>同步执行 native 调用；异常统一转 -999 回调并清理挂起，避免回调悬挂</summary>
-    private static void Invoke(uint requestId, Action call)
-    {
-        try
-        {
-            call();
-        }
-        catch (Exception error)
-        {
-            Fail(requestId, error.Message);
-        }
+        ReportBridgeError(text.Substring(offset));
     }
 
     /// <summary>C# 本地失败的统一出口，按登记类型回调并清理</summary>
@@ -196,6 +208,7 @@ public static partial class TianmaH5SDK
     /// <summary>解析字节错误 `e|code|ptr|message`；不是错误文本返回 false</summary>
     private static bool TryParseMemoryError(
         string text,
+        int offset,
         out int code,
         out int ptr,
         out string message
@@ -203,40 +216,82 @@ public static partial class TianmaH5SDK
     {
         code = -999;
         ptr = 0;
-        message = text;
-        if (text.Length < 2 || text[0] != 'e' || text[1] != '|') return false;
-        var first = text.IndexOf('|', 2);
+        message = string.Empty;
+        if (text.Length - offset < 2 || text[offset] != 'e' || text[offset + 1] != '|')
+        {
+            return false;
+        }
+        var codeStart = offset + 2;
+        var first = text.IndexOf('|', codeStart);
         var second = first > 0 ? text.IndexOf('|', first + 1) : -1;
-        if (first <= 2 || second <= first) return true;
+        if (first <= codeStart || second <= first)
+        {
+            message = text.Substring(offset);
+            return true;
+        }
         int parsedCode;
-        code = int.TryParse(
-            text.Substring(2, first - 2),
-            NumberStyles.Integer,
-            CultureInfo.InvariantCulture,
-            out parsedCode
-        )
+        code = TryParseInt(text, codeStart, first - codeStart, out parsedCode)
             ? parsedCode
             : -999;
         int parsedPtr;
-        ptr = int.TryParse(
-            text.Substring(first + 1, second - first - 1),
-            NumberStyles.Integer,
-            CultureInfo.InvariantCulture,
-            out parsedPtr
-        )
+        ptr = TryParseInt(text, first + 1, second - first - 1, out parsedPtr)
             ? parsedPtr
             : 0;
         message = text.Substring(second + 1);
         return true;
     }
 
-    /// <summary>字节结果：`ptr|length` 或 `e|code|ptr|message`，全程不解析 JSON</summary>
+    /// <summary>无分配解析非负十进制 uint，避免热路径 Substring 临时字符串 GC</summary>
+    private static bool TryParseUInt(string text, int start, int length, out uint value)
+    {
+        value = 0;
+        if (length <= 0 || start < 0 || start + length > text.Length) return false;
+        uint acc = 0;
+        var end = start + length;
+        for (var i = start; i < end; i++)
+        {
+            var digit = (uint)(text[i] - '0');
+            if (digit > 9u) return false;
+            if (acc > 429496729u || (acc == 429496729u && digit > 5u)) return false;
+            acc = acc * 10u + digit;
+        }
+        value = acc;
+        return true;
+    }
+
+    /// <summary>无分配解析十进制 int（支持正负号），复用 TryParseUInt 避免字节通道临时子串</summary>
+    private static bool TryParseInt(string text, int start, int length, out int value)
+    {
+        value = 0;
+        if (length <= 0 || start < 0 || start + length > text.Length) return false;
+        var negative = false;
+        var head = text[start];
+        if (head == '-')
+        {
+            negative = true;
+            start++;
+            length--;
+        }
+        else if (head == '+')
+        {
+            start++;
+            length--;
+        }
+        if (!TryParseUInt(text, start, length, out var acc)) return false;
+        var limit = negative ? 2147483648u : (uint)int.MaxValue;
+        if (acc > limit) return false;
+        value = negative ? unchecked(-(int)acc) : (int)acc;
+        return true;
+    }
+
+    /// <summary>字节结果：`ptr|length` 或 `e|code|ptr|message`，全程不解析 JSON 且成功路径零临时字符串分配</summary>
     private static void DispatchMemoryResult(
         string text,
+        int offset,
         DownloadMemoryHandler handler
     )
     {
-        if (TryParseMemoryError(text, out var code, out var errorPtr, out var message))
+        if (TryParseMemoryError(text, offset, out var code, out var errorPtr, out var message))
         {
             // 错误载荷里的堆地址也由 C# 统一释放
             FreeDownloadBuffer(errorPtr);
@@ -244,29 +299,16 @@ public static partial class TianmaH5SDK
             return;
         }
 
-        var split = text.IndexOf('|');
+        var split = text.IndexOf('|', offset);
         int ptr;
         int length;
-        if (
-            split <= 0 ||
-            !int.TryParse(
-                text.Substring(0, split),
-                NumberStyles.Integer,
-                CultureInfo.InvariantCulture,
-                out ptr
-            )
-        )
+        if (split <= offset || !TryParseInt(text, offset, split - offset, out ptr))
         {
             handler(null, -999, "文件结果非法");
             return;
         }
         if (
-            !int.TryParse(
-                text.Substring(split + 1),
-                NumberStyles.Integer,
-                CultureInfo.InvariantCulture,
-                out length
-            ) ||
+            !TryParseInt(text, split + 1, text.Length - split - 1, out length) ||
             ptr < 0 ||
             length < 0 ||
             // ptr = 0 只允许表示空文件，禁止读地址 0
@@ -312,7 +354,7 @@ public static partial class TianmaH5SDK
 }
 
 [Serializable]
-internal class SdkFailureResult
+internal struct SdkFailureResult
 {
     public bool ok;
     public int code;

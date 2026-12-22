@@ -3,10 +3,13 @@ mergeInto(LibraryManager.library, {
    * 契约头：C# 与 jslib 共享的显式约定，改动需同步 C# 与规格。
    *
    * 入口模板（每个入口只属于一类，函数体内只调用一个通道 helper）：
-   * - sync           同步 getter，`return syncCall(fallback, task)`
+   * - sync           H5 侧同步接口，`return syncCall(fallback, task)`；task 返回完整 SDKResult，
+   *                  胶水层按 ok 取 data（boolean→0/1、null→void、number/string 原样），
+   *                  失败返回 fallback 并经 requestId=0 的统一错误出口上报（老接口兼容）
+   *                  void 接口用单参 `syncCall(task)`
    * - control        控制类，`freeDownloadBuffer` 是唯一 `_free` 调用点
-   * - async-json     结果 JSON，`tianmaPromise(requestId, function (sdk) {...})`
-   * - async-callback 回调式（init / recordPlay），`tianmaCallback(requestId, task)`
+   * - async-json     H5 侧返回 Promise 的接口，结果为 SDKResult JSON，`tianmaPromise(requestId, function (sdk) {...})`
+   * - async-callback 回调式（init），`tianmaCallback(requestId, task)`
    * - async-bytes    结果 Blob，`tianmaBlobPromise(requestId, function (sdk) {...})`
    * 入口体内不得出现 envReady / try / catch / new Promise；async 入口顶层不 return。
    *
@@ -60,22 +63,86 @@ mergeInto(LibraryManager.library, {
   /** 返回宿主注入的 gameId；未就绪或异常返回 -1 */
   getGameId: function () {
     return syncCall(-1, function (sdk) {
-      var result = sdk.getGameId();
-      return result && result.ok ? result.data : -1;
+      return sdk.getGameId();
     });
   },
 
   getUid: function () {
     return syncCall(-1, function (sdk) {
-      var result = sdk.getUid();
-      return result && result.ok ? result.data : -1;
+      return sdk.getUid();
     });
   },
 
   isOnlyBuyOnce: function (productJson) {
     return syncCall(0, function (sdk) {
-      var result = sdk.isOnlyBuyOnce(JSON.parse(cString(productJson)));
-      return result && result.ok && result.data ? 1 : 0;
+      return sdk.isOnlyBuyOnce(JSON.parse(cString(productJson)));
+    });
+  },
+
+  // SDKResult<null>：C# 返回 void，单参 syncCall 没有 fallback 返回值
+  updateSplashProgress: function (progress) {
+    return syncCall(function (sdk) {
+      return sdk.updateSplashProgress(progress);
+    });
+  },
+
+  trackEvent: function (eventName, paramsJson) {
+    return syncCall(function (sdk) {
+      return sdk.trackEvent(cString(eventName), JSON.parse(cString(paramsJson)));
+    });
+  },
+
+  openPostGameRecommend: function () {
+    return syncCall(function (sdk) {
+      return sdk.openPostGameRecommend();
+    });
+  },
+
+  onPostGameReplayListener: function () {
+    return syncCall(function (sdk, forwarder) {
+      return sdk.onPostGameReplayListener(forwarder('postGameReplay'));
+    });
+  },
+
+  offPostGameReplayListener: function () {
+    return syncCall(function (sdk, forwarder) {
+      return sdk.offPostGameReplayListener(forwarder('postGameReplay'));
+    });
+  },
+
+  onPostGameStoryTreeListener: function () {
+    return syncCall(function (sdk, forwarder) {
+      return sdk.onPostGameStoryTreeListener(forwarder('postGameStoryTree'));
+    });
+  },
+
+  offPostGameStoryTreeListener: function () {
+    return syncCall(function (sdk, forwarder) {
+      return sdk.offPostGameStoryTreeListener(forwarder('postGameStoryTree'));
+    });
+  },
+
+  onTrialPausedListener: function () {
+    return syncCall(function (sdk, forwarder) {
+      return sdk.onTrialPausedListener(forwarder('trialPaused'));
+    });
+  },
+
+  offTrialPausedListener: function () {
+    return syncCall(function (sdk, forwarder) {
+      return sdk.offTrialPausedListener(forwarder('trialPaused'));
+    });
+  },
+
+  onTrialResumedListener: function () {
+    return syncCall(function (sdk, forwarder) {
+      return sdk.onTrialResumedListener(forwarder('trialResumed'));
+    });
+  },
+
+  offTrialResumedListener: function () {
+    return syncCall(function (sdk, forwarder) {
+      return sdk.offTrialResumedListener(forwarder('trialResumed'));
     });
   },
 
@@ -92,6 +159,12 @@ mergeInto(LibraryManager.library, {
   },
 
   // ===== 4. async-json 入口 =====
+
+  initPlayerResources: function (vidsJson, requestId) {
+    tianmaPromise(requestId, function (sdk) {
+      return sdk.initPlayerResources(JSON.parse(cString(vidsJson) || '[]'));
+    });
+  },
 
   getProducts: function (requestId) {
     tianmaPromise(requestId, function (sdk) {
@@ -234,12 +307,6 @@ mergeInto(LibraryManager.library, {
     });
   },
 
-  recordPlay: function (procedureId, procedureName, requestId) {
-    tianmaCallback(requestId, function (sdk, resolve) {
-      sdk.recordPlay(procedureId, cString(procedureName), resolve);
-    });
-  },
-
   // ===== 6. async-bytes 入口 =====
 
   downloadToMemory: function (relativePath, requestId) {
@@ -272,7 +339,7 @@ mergeInto(LibraryManager.library, {
     }
   },
 
-  /** 回调式接口（init / recordPlay）：把 callback 包成 Promise 后走 JSON 通道 */
+  /** 回调式接口（init）：把 callback 包成 Promise 后走 JSON 通道 */
   $tianmaCallback: function (requestId, task) {
     tianmaPromise(requestId, function (sdk) {
       return new Promise(function (resolve) {
@@ -377,11 +444,45 @@ mergeInto(LibraryManager.library, {
     }
   },
 
-  /** 同步 getter：未就绪或异常时异步回全局错误并返回 fallback */
+  /**
+   * 同步接口：task 返回完整 SDKResult，这里解析 ok 并映射 C# 返回类型。
+   *
+   * fallback 与 C# 返回类型一致（int / bool 的 0/1 / string / undefined）；
+   * void 接口用单参形式 `syncCall(task)`，兼容旧的 `syncCall(fallback, task)`。
+   * 失败时同步返回 fallback，并经 requestId=0 的统一错误出口异步上报完整 SDKResult。
+   */
   $syncCall: function (fallback, task) {
+    if (typeof fallback === 'function') {
+      task = fallback;
+      fallback = undefined;
+    }
     if (!envReady(0, sendBridgeError)) return fallback;
     try {
-      return task(window.TianmaH5SDK);
+      var forwarder =
+        syncCall._fn ||
+        (syncCall._fn = function (eventName) {
+          var forwarders = syncCall._f || (syncCall._f = {});
+          return (
+            forwarders[eventName] ||
+            (forwarders[eventName] = function () {
+              sendResultText(0, 'event:' + eventName);
+            })
+          );
+        });
+      var result = task(window.TianmaH5SDK, forwarder);
+      if (!result || typeof result.ok !== 'boolean') {
+        failAsync(sendBridgeError, 0, new Error('同步接口返回非法结果'));
+        return fallback;
+      }
+      if (!result.ok) {
+        failAsync(sendResult, 0, result);
+        return fallback;
+      }
+      if (fallback === undefined) return undefined;
+      if (typeof result.data === 'boolean') return result.data ? 1 : 0;
+      return result.data === null || result.data === undefined
+        ? fallback
+        : result.data;
     } catch (error) {
       failAsync(sendBridgeError, 0, error);
       return fallback;
@@ -478,7 +579,19 @@ mergeInto(LibraryManager.library, {
   getGameId__deps: ['$syncCall'],
   getUid__deps: ['$syncCall'],
   isOnlyBuyOnce__deps: ['$cString', '$syncCall'],
+  updateSplashProgress__deps: ['$syncCall'],
+  trackEvent__deps: ['$cString', '$syncCall'],
+  openPostGameRecommend__deps: ['$syncCall'],
+  onPostGameReplayListener__deps: ['$syncCall'],
+  offPostGameReplayListener__deps: ['$syncCall'],
+  onPostGameStoryTreeListener__deps: ['$syncCall'],
+  offPostGameStoryTreeListener__deps: ['$syncCall'],
+  onTrialPausedListener__deps: ['$syncCall'],
+  offTrialPausedListener__deps: ['$syncCall'],
+  onTrialResumedListener__deps: ['$syncCall'],
+  offTrialResumedListener__deps: ['$syncCall'],
   freeDownloadBuffer__deps: ['free'],
+  initPlayerResources__deps: ['$cString', '$tianmaPromise'],
   getProducts__deps: ['$tianmaPromise'],
   getExchangeCoins__deps: ['$tianmaPromise'],
   getBalance__deps: ['$tianmaPromise'],
@@ -501,7 +614,6 @@ mergeInto(LibraryManager.library, {
   removeFolder__deps: ['$cString', '$tianmaPromise'],
   getFolder__deps: ['$cString', '$tianmaPromise'],
   init__deps: ['$tianmaCallback'],
-  recordPlay__deps: ['$cString', '$tianmaCallback'],
   downloadToMemory__deps: ['$cString', '$tianmaBlobPromise'],
   readLocal__deps: ['$cString', '$tianmaBlobPromise'],
   $sendResult__deps: ['$sendResultText'],
@@ -509,7 +621,7 @@ mergeInto(LibraryManager.library, {
   $sendBlobFailure__deps: ['$sendBlobError', '$bridgeErrorMessage'],
   $sendBlobError__deps: ['$sendResultText'],
   $envReady__deps: ['$missingEnv', '$failAsync'],
-  $syncCall__deps: ['$envReady', '$failAsync', '$sendBridgeError'],
+  $syncCall__deps: ['$envReady', '$failAsync', '$sendBridgeError', '$sendResult', '$sendResultText'],
   $sendBlobResult__deps: ['$sendBlobError', '$sendResultText', '$bridgeErrorMessage', '$writeBlobToHeap', 'malloc'],
   $tianmaPromise__deps: ['$envReady', '$failAsync', '$sendResult', '$sendBridgeError'],
   $tianmaCallback__deps: ['$tianmaPromise'],

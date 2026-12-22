@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
 
 /// <summary>
 /// 天马 H5 SDK 的 Unity WebGL 壳（对外 API）。
@@ -11,6 +12,8 @@ public static partial class TianmaH5SDK
 {
     // 全局错误回调由 Init 由上层赋值；未赋值时只记日志
     private static Action<string> _onBridgeError;
+    private static Action _onPostGameReplay;
+    private static Action _onPostGameStoryTree;
 
     /// <summary>启动校验；由业务按需手动调用，SDK 不会自动调用</summary>
     /// <param name="onResult">本次 init 的结果回调</param>
@@ -20,7 +23,14 @@ public static partial class TianmaH5SDK
         InitializeEnvironment();
         _onBridgeError = onBridgeError;
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeInit(requestId));
+        try
+        {
+            NativeInit(requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     /// <summary>作品 id；未就绪或读取失败返回 -1</summary>
@@ -29,48 +39,228 @@ public static partial class TianmaH5SDK
     /// <summary>当前用户 uid；未就绪或读取失败返回 -1</summary>
     public static int GetUid() => NativeGetUid();
 
-    #region Play
+    /// <summary>更新启动页加载进度（0~100 的数字）；对应 H5 的 SDKResult&lt;null&gt;，同步调用</summary>
+    public static void UpdateSplashProgress(float progress) =>
+        NativeUpdateSplashProgress(progress);
 
-    public const int PlayerProcedureMax = 999;
+    /// <summary>上报玩法场景事件（事件名 + params JSON 对象）；对应 H5 的 SDKResult&lt;null&gt;，同步调用</summary>
+    public static void TrackEvent(string eventName, string paramsJson) =>
+        NativeTrackEvent(eventName, paramsJson);
 
-    public static void RecordPlay(int procedureId, string procedureName, Action<string> onResult)
+    /// <summary>打开局后推荐页；对应 H5 的 SDKResult&lt;null&gt;，同步调用</summary>
+    public static void OpenPostGameRecommend() => NativeOpenPostGameRecommend();
+
+    /// <summary>订阅局后推荐「重玩」事件（与播放器 on / off 风格一致，同引用去重）</summary>
+    public static void OnPostGameReplayListener(Action callback)
     {
-        var requestId = Register(onResult);
-        Invoke(requestId, () => NativeRecordPlay(procedureId, procedureName, requestId));
+        if (callback == null) return;
+        var wasEmpty = _onPostGameReplay == null;
+        _onPostGameReplay -= callback;
+        _onPostGameReplay += callback;
+        if (wasEmpty) NativeOnPostGameReplayListener();
     }
 
-    #endregion
+    /// <summary>取消订阅局后推荐「重玩」事件（按引用卸载指定回调）</summary>
+    public static void OffPostGameReplayListener(Action callback)
+    {
+        if (callback == null || _onPostGameReplay == null) return;
+        _onPostGameReplay -= callback;
+        if (_onPostGameReplay == null) NativeOffPostGameReplayListener();
+    }
+
+    /// <summary>订阅局后推荐「故事树」事件（与播放器 on / off 风格一致，同引用去重）</summary>
+    public static void OnPostGameStoryTreeListener(Action callback)
+    {
+        if (callback == null) return;
+        var wasEmpty = _onPostGameStoryTree == null;
+        _onPostGameStoryTree -= callback;
+        _onPostGameStoryTree += callback;
+        if (wasEmpty) NativeOnPostGameStoryTreeListener();
+    }
+
+    /// <summary>取消订阅局后推荐「故事树」事件（按引用卸载指定回调）</summary>
+    public static void OffPostGameStoryTreeListener(Action callback)
+    {
+        if (callback == null || _onPostGameStoryTree == null) return;
+        _onPostGameStoryTree -= callback;
+        if (_onPostGameStoryTree == null) NativeOffPostGameStoryTreeListener();
+    }
+
+    private static Action _onTrialPaused;
+
+    /// <summary>订阅试玩暂停通知（同引用去重）</summary>
+    public static void OnTrialPausedListener(Action callback)
+    {
+        if (callback == null) return;
+        var wasEmpty = _onTrialPaused == null;
+        _onTrialPaused -= callback;
+        _onTrialPaused += callback;
+        if (wasEmpty) NativeOnTrialPausedListener();
+    }
+
+    /// <summary>取消订阅试玩暂停通知（按引用卸载指定回调）</summary>
+    public static void OffTrialPausedListener(Action callback)
+    {
+        if (callback == null || _onTrialPaused == null) return;
+        _onTrialPaused -= callback;
+        if (_onTrialPaused == null) NativeOffTrialPausedListener();
+    }
+
+    private static Action _onTrialResumed;
+
+    /// <summary>订阅试玩恢复通知（同引用去重）</summary>
+    public static void OnTrialResumedListener(Action callback)
+    {
+        if (callback == null) return;
+        var wasEmpty = _onTrialResumed == null;
+        _onTrialResumed -= callback;
+        _onTrialResumed += callback;
+        if (wasEmpty) NativeOnTrialResumedListener();
+    }
+
+    /// <summary>取消订阅试玩恢复通知（按引用卸载指定回调）</summary>
+    public static void OffTrialResumedListener(Action callback)
+    {
+        if (callback == null || _onTrialResumed == null) return;
+        _onTrialResumed -= callback;
+        if (_onTrialResumed == null) NativeOffTrialResumedListener();
+    }
+
+    /// <summary>拉取指定 vid 列表的视频播放地址（Unity 侧只取播放地址，播放器与 UI 由 Unity 自行实现）</summary>
+    public static void InitPlayerResources(long[] vids, Action<string> onResult)
+    {
+        var vidsJson = FormatLongArrayJson(vids);
+        var requestId = Register(onResult);
+        try
+        {
+            NativeInitPlayerResources(vidsJson, requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
+    }
+
+    // 单线程 WebGL 复用缓冲，避免 FormatLongArrayJson 产生临时 StringBuilder 与逐元素 ToString GC
+    private static readonly StringBuilder LongArrayBuilder = new StringBuilder(64);
+    private static readonly char[] LongDigits = new char[20];
+
+    private static string FormatLongArrayJson(long[] values)
+    {
+        if (values == null || values.Length == 0) return "[]";
+        LongArrayBuilder.Length = 0;
+        try
+        {
+            LongArrayBuilder.Append('[');
+            for (var i = 0; i < values.Length; i++)
+            {
+                if (i > 0) LongArrayBuilder.Append(',');
+                AppendLong(LongArrayBuilder, values[i]);
+            }
+            LongArrayBuilder.Append(']');
+            return LongArrayBuilder.ToString();
+        }
+        finally
+        {
+            LongArrayBuilder.Length = 0;
+        }
+    }
+
+    private static void AppendLong(StringBuilder builder, long value)
+    {
+        if (value == 0)
+        {
+            builder.Append('0');
+            return;
+        }
+        ulong remaining;
+        if (value < 0)
+        {
+            builder.Append('-');
+            remaining = unchecked((ulong)(-(value + 1)) + 1ul);
+        }
+        else
+        {
+            remaining = (ulong)value;
+        }
+        var count = 0;
+        while (remaining > 0ul)
+        {
+            var next = remaining / 10ul;
+            LongDigits[count++] = (char)('0' + (int)(remaining - next * 10ul));
+            remaining = next;
+        }
+        for (var i = count - 1; i >= 0; i--)
+        {
+            builder.Append(LongDigits[i]);
+        }
+    }
 
     #region Mall
 
     public static void GetProducts(Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeGetProducts(requestId));
+        try
+        {
+            NativeGetProducts(requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     public static void GetExchangeCoins(Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeGetExchangeCoins(requestId));
+        try
+        {
+            NativeGetExchangeCoins(requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     public static void GetBalance(Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeGetBalance(requestId));
+        try
+        {
+            NativeGetBalance(requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     public static void GetPurchaseCounts(Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeGetPurchaseCounts(requestId));
+        try
+        {
+            NativeGetPurchaseCounts(requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     public static void IsAlreadyBought(string productId, Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeIsAlreadyBought(productId, requestId));
+        try
+        {
+            NativeIsAlreadyBought(productId, requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     public static bool IsOnlyBuyOnce(string productJson) =>
@@ -79,32 +269,67 @@ public static partial class TianmaH5SDK
     public static void ExchangeCoin(int coinId, int count, Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeExchangeCoin(coinId, count, requestId));
+        try
+        {
+            NativeExchangeCoin(coinId, count, requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     public static void BuyGoods(int goodsId, int count, Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeBuyGoods(goodsId, count, requestId));
+        try
+        {
+            NativeBuyGoods(goodsId, count, requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     public static void GetPayOrderStatus(int orderId, Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeGetPayOrderStatus(orderId, requestId));
+        try
+        {
+            NativeGetPayOrderStatus(orderId, requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     /// <summary>拉起充值页；H5 桥固定传 0，回调金额值不使用</summary>
     public static void OpenCharge(Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeOpenCharge(requestId));
+        try
+        {
+            NativeOpenCharge(requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     public static void PayProduct(string productId, string name, string image, Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativePayProductWithDisplay(productId, name, image, requestId));
+        try
+        {
+            NativePayProductWithDisplay(productId, name, image, requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     #endregion
@@ -150,7 +375,14 @@ public static partial class TianmaH5SDK
     public static void UploadFromLocal(string relativePath, Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeUploadFromLocal(relativePath, requestId));
+        try
+        {
+            NativeUploadFromLocal(relativePath, requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     public static void DownloadToMemory(string relativePath, DownloadMemoryHandler onResult)
@@ -169,25 +401,53 @@ public static partial class TianmaH5SDK
     public static void DownloadToLocal(string relativePath, Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeDownloadToLocal(relativePath, requestId));
+        try
+        {
+            NativeDownloadToLocal(relativePath, requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     public static void HasUploaded(string relativePath, Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeHasUploaded(relativePath, requestId));
+        try
+        {
+            NativeHasUploaded(relativePath, requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     public static void RemoveUploadedFile(string relativePath, Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeRemoveUploadedFile(relativePath, requestId));
+        try
+        {
+            NativeRemoveUploadedFile(relativePath, requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     public static void RemoveLocal(string relativePath, Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeRemoveLocal(relativePath, requestId));
+        try
+        {
+            NativeRemoveLocal(relativePath, requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     public static void WriteLocal(string relativePath, byte[] content, Action<string> onResult)
@@ -240,25 +500,53 @@ public static partial class TianmaH5SDK
     public static void HasLocal(string relativePath, Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeHasLocal(relativePath, requestId));
+        try
+        {
+            NativeHasLocal(relativePath, requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     public static void CreateFolder(string relativePath, Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeCreateFolder(relativePath, requestId));
+        try
+        {
+            NativeCreateFolder(relativePath, requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     public static void RemoveFolder(string relativePath, Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeRemoveFolder(relativePath, requestId));
+        try
+        {
+            NativeRemoveFolder(relativePath, requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     public static void GetFolder(string relativePath, Action<string> onResult)
     {
         var requestId = Register(onResult);
-        Invoke(requestId, () => NativeGetFolder(relativePath, requestId));
+        try
+        {
+            NativeGetFolder(relativePath, requestId);
+        }
+        catch (Exception error)
+        {
+            Fail(requestId, error.Message);
+        }
     }
 
     #endregion

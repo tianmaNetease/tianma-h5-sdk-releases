@@ -1,7 +1,7 @@
 # 天马 H5 SDK
 
 正式版：`1.0.1`
-测试版：`1.0.2-beta.1`
+测试版：`1.0.2-beta.2`
 
 这是一个公开产物仓库。本文说明在线 / 离线安装对应平台产物；
 SDK 能力、接口、流程与错误码见每个包内的 `README.md` 与 `SDK.md`。
@@ -22,7 +22,7 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/release
 https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/beta
 ```
 
-锁死具体版本（不自动升级）改用版本目录，如 `?path=/unity/1.0.1`（正式）或 `?path=/unity/1.0.2-beta.1`（beta）。
+锁死具体版本（不自动升级）改用版本目录，如 `?path=/unity/1.0.1`（正式）或 `?path=/unity/1.0.2-beta.2`（beta）。
 
 ### npm
 
@@ -62,15 +62,15 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases
 ```
 
 - 正式版（release）：tag `v1.0.1`（版本号 `1.0.1`）
-- 测试版（beta）：tag `v1.0.2-beta.1`（版本号 `1.0.2-beta.1`）
+- 测试版（beta）：tag `v1.0.2-beta.2`（版本号 `1.0.2-beta.2`）
 
 GitHub Release 的 tag 统一带 `v` 前缀（如 `v1.0.0`）；版本号、`unity/<version>` 目录和 npm 包版本本身不带 `v`。
 
-| 平台 | 资产 | 用途 |
-|---|---|---|
-| H5 页面 | `h5.zip` | 无构建静态页面 |
-| npm | `tianmanetease-tianma-h5-sdk-release-1.0.2-beta.1.tgz` | Vite / webpack / Rollup 工程 |
-| Unity WebGL | `unity.zip` | UPM 离线安装 |
+| 平台        | 资产           | 用途                         |
+| ----------- | -------------- | ---------------------------- |
+| H5 页面     | `h5.zip`       | 无构建静态页面               |
+| npm         | `tianmanetease-tianma-h5-sdk-release-1.0.2-beta.2.tgz` | Vite / webpack / Rollup 工程 |
+| Unity WebGL | `unity.zip`    | UPM 离线安装                 |
 
 npm 建议直接用上面的在线指定版本命令；tgz 仅用于完全离线环境。
 
@@ -82,10 +82,10 @@ npm 建议直接用上面的在线指定版本命令；tgz 仅用于完全离线
 
 ### npm
 
-完全离线环境下载 `tianmanetease-tianma-h5-sdk-release-1.0.2-beta.1.tgz` 后本地安装：
+完全离线环境下载 `tianmanetease-tianma-h5-sdk-release-1.0.2-beta.2.tgz` 后本地安装：
 
 ```bash
-npm install <tgz 所在目录>/tianmanetease-tianma-h5-sdk-release-1.0.2-beta.1.tgz
+npm install <tgz 所在目录>/tianmanetease-tianma-h5-sdk-release-1.0.2-beta.2.tgz
 ```
 
 ### Unity WebGL
@@ -93,12 +93,12 @@ npm install <tgz 所在目录>/tianmanetease-tianma-h5-sdk-release-1.0.2-beta.1.
 1. 下载 `unity.zip`，解压得到含 `package.json` 的目录
 2. 把整个目录放进工程的 `Packages/` 下，改名为 `com.netease.tianma.h5sdk`：
 
-   ```text
-   YourProject/Packages/com.netease.tianma.h5sdk/
-   ├─ package.json
-   ├─ Runtime/
-   └─ ...
-   ```
+    ```text
+    YourProject/Packages/com.netease.tianma.h5sdk/
+    ├─ package.json
+    ├─ Runtime/
+    └─ ...
+    ```
 
 3. Unity 会自动识别为 UPM 包（embedded package），无需在 `manifest.json` 里写依赖，也不要放进 `Assets/`
 

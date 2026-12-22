@@ -1,9 +1,9 @@
 # 天马 H5 SDK（Unity WebGL）
 
-版本：`1.0.2-beta.1`
+版本：`1.0.2-beta.2`
 
 这个包是 H5 SDK 的 Unity WebGL 适配层。  
-能力、参数、返回结构和业务流程以 [`SDK.md`](SDK.md) 为准；本文只说明 Unity 侧产物、启动方式和桥接的特殊处理。
+SDK 详细功能参考 [`SDK.md`](SDK.md)；本文只说明 Unity 侧产物、启动方式和桥接的特殊处理。
 
 ## 产物
 
@@ -15,9 +15,10 @@ unity/
 ├─ README.md
 ├─ SDK.md
 ├─ CHANGELOG.md
-├─ LICENSE
+├─ LICENSE.md
 └─ Runtime/
    ├─ TianmaH5SDK.asmdef
+   ├─ MallModels.cs                商城数据结构（对应 H5 mall 模型）
    ├─ TianmaH5SDK.cs               C# 门面
    ├─ TianmaH5SDK.Native.cs        DllImport 契约
    ├─ TianmaH5SDK.Runtime.cs       requestId 登记与结果分发
@@ -30,6 +31,7 @@ unity/
 - `package.json`：UPM 包名、版本、Unity 最低版本
 - `index.iife.js`：H5 SDK，加载后挂 `window.TianmaH5SDK`
 - `TianmaH5SDK.jslib`：把 C# 的 `DllImport` 转成 JS 调用，结果按 `requestId` 回传给接收器
+- `MallModels.cs`：商城数据结构，与 H5 `mall` 模型字段对齐，便于 C# 侧 `JsonUtility` 反序列化
 - `TianmaH5SDK.cs`：对外 C# API，方法名与 `index.ts` 同名、首字母大写
 - `TianmaH5SDK.Native.cs`：与 jslib 一一对应的 `DllImport` 契约，只有 extern 与编辑器空实现
 - `TianmaH5SDK.Runtime.cs`：`requestId` 登记、结果分发、字节结果与错误出口等内部实现
@@ -62,24 +64,26 @@ WebGLTemplates/YourTemplate/
 <script src="TianmaH5SDK/index.iife.js"></script>
 <script src="Build/YourProject.loader.js"></script>
 <script>
-  var canvas = document.querySelector('#unity-canvas')
-  var config = {
-    dataUrl: 'Build/YourProject.data',
-    frameworkUrl: 'Build/YourProject.framework.js',
-    codeUrl: 'Build/YourProject.wasm',
-    streamingAssetsUrl: 'StreamingAssets',
-  }
+    var canvas = document.querySelector('#unity-canvas')
+    var config = {
+        dataUrl: 'Build/YourProject.data',
+        frameworkUrl: 'Build/YourProject.framework.js',
+        codeUrl: 'Build/YourProject.wasm',
+        streamingAssetsUrl: 'StreamingAssets',
+    }
 
-  function startUnity() {
-    createUnityInstance(canvas, config, function (progress) {
-      // 自己的加载进度处理
+    function startUnity() {
+        createUnityInstance(canvas, config, function (progress) {
+            // 自己的加载进度处理
+        }).then(function (unityInstance) {
+            window.unityInstance = unityInstance
+        })
+    }
+
+    // init 成功后才创建 Unity；失败时 SDK 自己弹窗
+    window.TianmaH5SDK.init(function (result) {
+        if (result.ok) startUnity()
     })
-  }
-
-  // init 成功后才创建 Unity；失败时 SDK 自己弹窗
-  window.TianmaH5SDK.init(function (result) {
-    if (result.ok) startUnity()
-  })
 </script>
 ```
 
@@ -113,20 +117,28 @@ C# 业务
 
 `TianmaH5SDK` 包含：
 
+- `UpdateSplashProgress(float progress)`：可在 `Init()` 之前随时调用，回传加载进度（`0~100`），同步返回（对应 H5 的 `SDKResult<null>`）；当用户加载完成直接进行游戏时传入 `100` 解除上层 loading
 - `Init(Action<string> onResult, Action<string> onBridgeError)`：页面未提前初始化时调用，内部创建 `TianmaH5SDKReceiver` 并触发页面级 `init`；页面已经 `init` 时不要调用。
   `onBridgeError` 接收无归属的全局错误（SDKResult JSON），由 `Init` 赋值
 - `Init(...)`：初始化桥环境，自己完成挂起回调清空与接收器创建；SDK 所有接口保证有结果回调，不提供手动清理入口
 - `GetGameId()` / `GetUid()`：同步返回数字，未就绪或失败返回 `-1`
+- `OpenPostGameRecommend()`：同步打开局后推荐页，对应 H5 的 `SDKResult<null>`
+- `OnPostGameReplayListener(Action cb)` / `OffPostGameReplayListener(Action cb)`、`OnPostGameStoryTreeListener(Action cb)` / `OffPostGameStoryTreeListener(Action cb)`：成对按引用订阅或取消局后推荐「重玩」/「故事树」回调，宿主事件经 `requestId=0` 全局通道回传触发
+- `OnTrialPausedListener(Action cb)` / `OffTrialPausedListener(Action cb)`：试玩时间耗尽时触发，SDK 会在上层弹出引导购买页，业务需暂停游戏表现
+- `OnTrialResumedListener(Action cb)` / `OffTrialResumedListener(Action cb)`：对偶恢复事件，完成购买后触发，业务据此恢复游戏表现
+- `InitPlayerResources(long[] vids, Action<string> onResult)`：按 `vid` 列表拉取视频各档位播放地址（异步返回 `SDKResult<CloudVideoPlayInfo[]>` JSON）
+- `TrackEvent(string eventName, string paramsJson)`：同步上报玩法场景事件，`paramsJson` 为该事件的业务字段 JSON 对象字符串，对应 H5 的 `SDKResult<null>`
 - `IsOnlyBuyOnce(productJson)`：同步返回 `bool`
 - 其余接口：与 `index.ts` 同名、首字母大写，通过 `Action<string> onResult` 返回 `SDKResult` JSON；文件服务包含 `HasUploaded`
+- 播放器句柄与 UI 接口（`playerCreate` / `createPlayerUi` / `registerPlayer` 等）仅在 h5 / npm 渠道提供，Unity 渠道不封装播放器，只提供 `InitPlayerResources` 获取视频地址，画面与播放页面由 Unity 侧自行实现
 - 同名接口可以并发调用；需要 `await` 时业务自行用 `UniTaskCompletionSource` 包装回调，SDK 不依赖 UniTask
 
 Native 返回值约定：
 
-| 类型 | DllImport 签名 | 说明 |
-|---|---|---|
-| 同步 getter / 纯计算 | 返回 `int`，jslib 直接给结果 | `GetGameId` / `GetUid`（失败 `-1`）、`IsOnlyBuyOnce`（`0/1`） |
-| 异步接口 | `void` + 最后一个参数 `uint requestId`；结果经 `SendMessage` 回传后回调 | 登录、商城、文件、充值等所有需要等待结果的接口 |
+| 类型     | DllImport 签名                                                                                                | 说明                                                                                                                                                                                                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 同步接口 | 返回与 SDKResult 的 `data` 类型对应：`number` → `int`、`boolean` → `int` 0/1（C# 转 `bool`）、`null` → `void` | `GetGameId` / `GetUid`（失败 `-1`）、`IsOnlyBuyOnce`、`UpdateSplashProgress`、`TrackEvent`、`OpenPostGameRecommend`、`On*Listener` / `Off*Listener`；走 `syncCall`，不触发本次回调；jslib 解析完整 `SDKResult`，失败时返回默认值并经 `requestId=0` 的统一错误出口上报（`Debug.LogError` + `onBridgeError`） |
+| 异步接口 | `void` + 最后一个参数 `uint requestId`；结果经 `SendMessage` 回传后回调                                       | 登录、商城、文件、充值等 H5 侧返回 Promise 的接口；走 `tianmaPromise`，`Action<string> onResult` 收到 `SDKResult` JSON                                                                                                                                                                                      |
 
 `IsAlreadyBought` 需要网络查询，因此是异步 `void` + 回调。
 
@@ -147,12 +159,12 @@ tianma/{uid}/{gameId}/AssetCache
 
 不是 `Application.persistentDataPath`，也不要把绝对路径传给 jslib。Unity 自己的文件请读写字节后走内存接口：
 
-| Unity 文件来源 | 方案 |
-|---|---|
-| Unity 持久化目录文件上传 | `File.ReadAllBytes` → `UploadFromMemory` |
-| 云端文件下载到 Unity | `DownloadToMemory` → `byte[]` → `File.WriteAllBytes` |
-| SDK 本地存储读取到 Unity | `ReadLocal` → `byte[]` → `File.WriteAllBytes` |
-| 已写入 SDK 本地存储的文件 | `UploadFromLocal` / `ReadLocal` |
+| Unity 文件来源            | 方案                                                 |
+| ------------------------- | ---------------------------------------------------- |
+| Unity 持久化目录文件上传  | `File.ReadAllBytes` → `UploadFromMemory`             |
+| 云端文件下载到 Unity      | `DownloadToMemory` → `byte[]` → `File.WriteAllBytes` |
+| SDK 本地存储读取到 Unity  | `ReadLocal` → `byte[]` → `File.WriteAllBytes`        |
+| 已写入 SDK 本地存储的文件 | `UploadFromLocal` / `ReadLocal`                      |
 
 原因：
 
@@ -182,6 +194,12 @@ tianma/{uid}/{gameId}/AssetCache
 TianmaH5SDK.UploadFromMemory(
     byte[] content,
     string relativePath,
+    Action<string> onResult
+)
+
+TianmaH5SDK.WriteLocal(
+    string relativePath,
+    byte[] content,
     Action<string> onResult
 )
 
@@ -252,7 +270,7 @@ UNITY_WEBGL && !UNITY_EDITOR
 只保证编译通过，不会触发 C# 回调。  
 `DllImport` 已经用条件编译包裹，非 WebGL 分支提供同签名空实现。
 
-编辑器下异步接口不会回调，调试时跳过；同步接口返回默认值（`-1` / `false`）。
+编辑器下异步接口不会回调，调试时跳过；同步接口返回默认值（`-1` / `false` / 无返回）。
 
 ## 边界
 

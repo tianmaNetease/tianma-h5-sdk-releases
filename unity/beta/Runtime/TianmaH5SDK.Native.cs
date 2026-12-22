@@ -32,13 +32,6 @@ public static partial class TianmaH5SDK
 #endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-    [DllImport("__Internal", EntryPoint = "recordPlay")]
-    private static extern void NativeRecordPlay(int procedureId, string procedureName, uint requestId);
-#else
-    private static void NativeRecordPlay(int procedureId, string procedureName, uint requestId) { }
-#endif
-
-#if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "getProducts")]
     private static extern void NativeGetProducts(uint requestId);
 #else
@@ -71,6 +64,55 @@ public static partial class TianmaH5SDK
     private static extern void NativeIsAlreadyBought(string productId, uint requestId);
 #else
     private static void NativeIsAlreadyBought(string productId, uint requestId) { }
+#endif
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "updateSplashProgress")]
+    private static extern void NativeUpdateSplashProgress(float progress);
+#else
+    private static void NativeUpdateSplashProgress(float progress) { }
+#endif
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "trackEvent")]
+    private static extern void NativeTrackEvent(string eventName, string paramsJson);
+#else
+    private static void NativeTrackEvent(string eventName, string paramsJson) { }
+#endif
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "openPostGameRecommend")]
+    private static extern void NativeOpenPostGameRecommend();
+#else
+    private static void NativeOpenPostGameRecommend() { }
+#endif
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "onPostGameReplayListener")]
+    private static extern void NativeOnPostGameReplayListener();
+#else
+    private static void NativeOnPostGameReplayListener() { }
+#endif
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "offPostGameReplayListener")]
+    private static extern void NativeOffPostGameReplayListener();
+#else
+    private static void NativeOffPostGameReplayListener() { }
+#endif
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "onPostGameStoryTreeListener")]
+    private static extern void NativeOnPostGameStoryTreeListener();
+#else
+    private static void NativeOnPostGameStoryTreeListener() { }
+#endif
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "offPostGameStoryTreeListener")]
+    private static extern void NativeOffPostGameStoryTreeListener();
+#else
+    private static void NativeOffPostGameStoryTreeListener() { }
 #endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -211,6 +253,41 @@ public static partial class TianmaH5SDK
     private static extern void NativeGetFolder(string relativePath, uint requestId);
 #else
     private static void NativeGetFolder(string relativePath, uint requestId) { }
+#endif
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "onTrialPausedListener")]
+    private static extern void NativeOnTrialPausedListener();
+#else
+    private static void NativeOnTrialPausedListener() { }
+#endif
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "offTrialPausedListener")]
+    private static extern void NativeOffTrialPausedListener();
+#else
+    private static void NativeOffTrialPausedListener() { }
+#endif
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "onTrialResumedListener")]
+    private static extern void NativeOnTrialResumedListener();
+#else
+    private static void NativeOnTrialResumedListener() { }
+#endif
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "offTrialResumedListener")]
+    private static extern void NativeOffTrialResumedListener();
+#else
+    private static void NativeOffTrialResumedListener() { }
+#endif
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal", EntryPoint = "initPlayerResources")]
+    private static extern void NativeInitPlayerResources(string vidsJson, uint requestId);
+#else
+    private static void NativeInitPlayerResources(string vidsJson, uint requestId) { }
 #endif
 
     #endregion

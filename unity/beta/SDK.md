@@ -1,6 +1,6 @@
 # 天马 H5 SDK 功能接入说明
 
-版本：`1.0.2-beta.2`
+版本：`1.0.2-beta.3`
 
 本文件按 `src/scripts/index.ts` 的对外导出顺序组织，描述所有接入方式共用的能力。  
 各平台的文件位置、引入方式和启动流程见包内 `README.md` 或产物仓库 `docs/<platform>.md`。
@@ -653,7 +653,7 @@ player.onError((failure) => console.error(failure.code, failure.message))
 | 长按画面     | 播放中长按以 2 倍速播放，松手恢复原倍速 |
 | 左右拖动     | 预览并跳转播放进度                      |
 | 左侧上下拖动 | 调节屏幕亮度                            |
-| 右侧上下拖动 | 调节音量                                |
+| 右侧上下拖动 | 调节系统音量                            |
 
 - **音量与亮度**：所有播放器共用（`0~100`），通过 `setVolume` / `getVolume`、`setBrightness` / `getBrightness` 读写，变化时分别触发 `volumechange` / `brightnesschange`；`reset()` 不影响音量与亮度。单个播放器静音请用 `setMute()`。
 
@@ -779,8 +779,8 @@ player.off('ended', onEnded)
 | 进度 | `getPlayableDuration()`                                                        | 已缓冲到的位置，毫秒                                                                                                                                                                                                                                                     |
 | 状态 | `getPlayState()`                                                               | `1` 播放、`2` 暂停、`3` 结束                                                                                                                                                                                                                                             |
 | 信息 | `getVideoWidth()` / `getVideoHeight()`                                         | 视频宽高（像素）                                                                                                                                                                                                                                                         |
-| 信息 | `getBrightness()` / `setBrightness(brightness)`                                | 所有播放器共用的屏幕亮度，`0~100`；变化时每个播放器都派发 `brightnesschange` 事件                                                                                                                                                                                        |
-| 声音 | `setVolume(volume)` / `getVolume()`                                            | 所有播放器共用的音量，`0~100`（按 1 取整，与亮度同一量程）                                                                                                                                                                                                               |
+| 信息 | `getBrightness()` / `setBrightness(brightness)`                                | 所有播放器共用的屏幕亮度，`0~100`（按 1 取整）；变化时每个播放器都派发 `brightnesschange` 事件                                                                                                                                                                           |
+| 声音 | `getVolume()` / `setVolume(volume)`                                            | 所有播放器共用的系统音量，`0~100`（按 1 取整）；变化时每个播放器都派发 `volumechange` 事件                                                                                                                                                                               |
 | 声音 | `setMute(muted)`                                                               | 静音开关；如需读取静音状态，由接入方自行记录                                                                                                                                                                                                                             |
 | 倍速 | `setPlaybackRate(rate)` / `getPlaybackRate()`                                  | 设置 / 读取当前倍速，只接受 `PLAYER_PLAYBACK_RATE` 的六档                                                                                                                                                                                                                |
 | 尺寸 | `resize(width, height)`                                                        | 播放器宽高，像素                                                                                                                                                                                                                                                         |
@@ -911,7 +911,7 @@ player.on('pause', onState)
 
 | 事件               | 何时触发                                               | 读取数值            |
 | ------------------ | ------------------------------------------------------ | ------------------- |
-| `volumechange`     | 音量变化；每个播放器各收到一次                         | `getVolume()`       |
+| `volumechange`     | 系统音量变化；每个播放器各收到一次                     | `getVolume()`       |
 | `ratechange`       | 该播放器的倍速变化                                     | `getPlaybackRate()` |
 | `qualitychange`    | 该播放器的清晰度变化（`setDataSource` 传入不同清晰度） | `getQuality()`      |
 | `brightnesschange` | 屏幕亮度变化；每个播放器各收到一次                     | `getBrightness()`   |

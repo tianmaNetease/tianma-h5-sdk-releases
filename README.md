@@ -1,7 +1,7 @@
 # 天马 H5 SDK
 
 正式版：`1.0.1`
-测试版：`1.0.2-beta.2`
+测试版：`1.0.2-beta.3`
 
 这是一个公开产物仓库。本文说明在线 / 离线安装对应平台产物；
 SDK 能力、接口、流程与错误码见每个包内的 `README.md` 与 `SDK.md`。
@@ -22,7 +22,7 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/release
 https://github.com/tianmaNetease/tianma-h5-sdk-releases.git?path=/unity/beta
 ```
 
-锁死具体版本（不自动升级）改用版本目录，如 `?path=/unity/1.0.1`（正式）或 `?path=/unity/1.0.2-beta.2`（beta）。
+锁死具体版本（不自动升级）改用版本目录，如 `?path=/unity/1.0.1`（正式）或 `?path=/unity/1.0.2-beta.3`（beta）。
 
 ### npm
 
@@ -62,14 +62,14 @@ https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases
 ```
 
 - 正式版（release）：tag `v1.0.1`（版本号 `1.0.1`）
-- 测试版（beta）：tag `v1.0.2-beta.2`（版本号 `1.0.2-beta.2`）
+- 测试版（beta）：tag `v1.0.2-beta.3`（版本号 `1.0.2-beta.3`）
 
 GitHub Release 的 tag 统一带 `v` 前缀（如 `v1.0.0`）；版本号、`unity/<version>` 目录和 npm 包版本本身不带 `v`。
 
 | 平台        | 资产           | 用途                         |
 | ----------- | -------------- | ---------------------------- |
 | H5 页面     | `h5.zip`       | 无构建静态页面               |
-| npm         | `tianmanetease-tianma-h5-sdk-release-1.0.2-beta.2.tgz` | Vite / webpack / Rollup 工程 |
+| npm         | `tianmanetease-tianma-h5-sdk-release-1.0.2-beta.3.tgz` | Vite / webpack / Rollup 工程 |
 | Unity WebGL | `unity.zip`    | UPM 离线安装                 |
 
 npm 建议直接用上面的在线指定版本命令；tgz 仅用于完全离线环境。
@@ -82,10 +82,10 @@ npm 建议直接用上面的在线指定版本命令；tgz 仅用于完全离线
 
 ### npm
 
-完全离线环境下载 `tianmanetease-tianma-h5-sdk-release-1.0.2-beta.2.tgz` 后本地安装：
+完全离线环境下载 `tianmanetease-tianma-h5-sdk-release-1.0.2-beta.3.tgz` 后本地安装：
 
 ```bash
-npm install <tgz 所在目录>/tianmanetease-tianma-h5-sdk-release-1.0.2-beta.2.tgz
+npm install <tgz 所在目录>/tianmanetease-tianma-h5-sdk-release-1.0.2-beta.3.tgz
 ```
 
 ### Unity WebGL
@@ -115,14 +115,6 @@ npm install <tgz 所在目录>/tianmanetease-tianma-h5-sdk-release-1.0.2-beta.2.
 
 - `README.md`：该平台的产物结构、安装、启动与特殊处理
 - `SDK.md`：初始化、文件服务、商城、错误码等完整能力说明
-
-## 相关工具
-
-### Video Transfer Tool v1.0.0
-
-Windows 视频转码工具，自动优化视频格式与文件体积，提升客户端播放流畅度。
-
-下载：[video-transfer-tool-v1.0.0](https://github.com/tianmaNetease/tianma-h5-sdk-releases/releases/tag/video-transfer-tool-v1.0.0)
 
 ## 目录
 

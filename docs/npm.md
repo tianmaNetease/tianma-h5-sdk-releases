@@ -1,6 +1,6 @@
 # 天马 H5 SDK（npm）
 
-版本：`1.0.2-beta.3`
+版本：`1.0.2`
 
 这个包是给 Vite / webpack / Rollup 工程使用的 ESM 产物。  
 安装与包名见发行仓库根 `README.md`；SDK 详细功能参考 [`SDK.md`](SDK.md)。

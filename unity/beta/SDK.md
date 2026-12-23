@@ -1,6 +1,6 @@
 # 天马 H5 SDK 功能接入说明
 
-版本：`1.0.2-beta.3`
+版本：`1.0.3-beta.1`
 
 本文件按 `src/scripts/index.ts` 的对外导出顺序组织，描述所有接入方式共用的能力。  
 各平台的文件位置、引入方式和启动流程见包内 `README.md` 或产物仓库 `docs/<platform>.md`。
@@ -820,32 +820,18 @@ player.getPlaybackRate() // { ok: true, data: 1.5 }
 
 ### 切换清晰度
 
-切换**同一个视频**的清晰度时，按顺序组合公开接口：记下进度与播放态 → `reset` → 按新清晰度 `setDataSource` → 等 `loadedmetadata` 后跳回进度并恢复播放态（当前倍速自动保留）：
+切换**同一个视频**的清晰度时，直接调用 `setDataSource(vid, quality)` 即可，当前播放进度、播放状态与倍速会自动保持，新清晰度就绪后平滑切换并派发 `qualitychange`：
 
 ```js
-/** 切换同一个视频的清晰度，等新源元数据就绪后再跳回原来的位置并恢复播放状态 */
-function switchSource(player, vid, quality) {
-    const position = player.getCurrentPosition()
-    const wasPlaying = player.getPlayState().data === 1
-    const reset = player.reset()
-    if (!reset.ok) return reset
-    const applied = player.setDataSource(vid, quality)
-    if (!applied.ok) return applied
-    const onLoaded = () => {
-        player.off('loadedmetadata', onLoaded)
-        if (position.ok && position.data > 0) player.seekTo(position.data)
-        if (wasPlaying) player.play()
-        else player.pause()
-    }
-    player.on('loadedmetadata', onLoaded)
-    return applied
-}
-
-// 例：切到超清
-switchSource(player, vid, TianmaH5SDK.PLAYER_QUALITY.UHD)
+// 例：播放中或暂停中直接切到超清（无需调用 reset）
+player.setDataSource(vid, TianmaH5SDK.PLAYER_QUALITY.UHD)
 ```
 
-调用 `reset()` 时会自动保留当前画面作为过渡帧，直到新清晰度首帧渲染就绪后自动撤除，切换期间保持画面连贯。
+备注：
+
+- 切换为**另一个视频**时，调用 `setDataSource(newVid, quality)` 直接替换数据源并从头加载。
+- 需要让**当前视频**从头重新加载时，先调用 `reset()` 再调用 `setDataSource(vid, quality)`。
+- 切换清晰度期间若网络异常导致新清晰度加载失败，当前播放会继续保持原清晰度不受中断。
 
 ### 预加载与首帧就绪
 

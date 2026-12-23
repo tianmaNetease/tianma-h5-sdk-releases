@@ -1,6 +1,6 @@
 # 天马 H5 SDK（npm）
 
-版本：`1.0.3-beta.3`
+版本：`1.0.3-beta.4`
 
 这个包是给 Vite / webpack / Rollup 工程使用的 ESM 产物。  
 安装与包名见发行仓库根 `README.md`；SDK 详细功能参考 [`SDK.md`](SDK.md)。
@@ -41,5 +41,7 @@ if (inTianmaApp) {
 import '@tianmanetease/tianma-h5-sdk-release/tianma-player'
 // 希望用到时才加载，也可以写：await import('@tianmanetease/tianma-h5-sdk-release/tianma-player')
 ```
+
+兼容 Vite / webpack / Rollup 及存在 AMD / CommonJS 环境的工程，按上述方式直接引入即可生效。
 
 `initPlayerResources(vids)` 需在 `init` 成功之后调用；接入流程、创建参数、事件与接口清单见 [`SDK.md`](SDK.md) 的「视频资源」与「播放器」。

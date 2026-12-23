@@ -1,6 +1,6 @@
 # 天马 H5 SDK 功能接入说明
 
-版本：`1.0.3-beta.3`
+版本：`1.0.3-beta.4`
 
 本文件按 `src/scripts/index.ts` 的对外导出顺序组织，描述所有接入方式共用的能力。  
 各平台的文件位置、引入方式和启动流程见包内 `README.md` 或产物仓库 `docs/<platform>.md`。
@@ -576,6 +576,7 @@ TianmaH5SDK.initPlayerResources([vid, nextVid]).then((prepared) => {
 | `THIRD-PARTY-NOTICES.txt` | 播放器模块里包含的第三方开源组件的许可声明，需要随包一起分发 |
 
 - **引入顺序**：h5 渠道必须先引入 SDK 脚本，再引入 `tianma-player.js`；顺序反了会报错「请先引入天马 H5 SDK 脚本」。
+- **环境兼容**：h5 与 npm 渠道均兼容存在 AMD / CommonJS 模块环境的页面与工程，保持上述引入方式即可直接生效。
 - **按需加载**：npm 渠道如果希望用到播放器时才下载，可以写 `await import('@tianmanetease/tianma-h5-sdk-release/tianma-player')`。
 - **请勿修改** `tianma-player.js`；升级 SDK 时一并替换。
 

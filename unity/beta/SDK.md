@@ -1,6 +1,6 @@
 # 天马 H5 SDK 功能接入说明
 
-版本：`1.0.3-beta.4`
+版本：`1.0.3-beta.5`
 
 本文件按 `src/scripts/index.ts` 的对外导出顺序组织，描述所有接入方式共用的能力。  
 各平台的文件位置、引入方式和启动流程见包内 `README.md` 或产物仓库 `docs/<platform>.md`。
@@ -527,10 +527,11 @@ const result = await payProduct(
 
 获取作品中视频播放地址的通用能力，**不依赖天马播放器**，h5 / npm / Unity 三端均可使用。
 
-调用 `initPlayerResources(vids)` 按数字 `vid` 数组拉取并缓存四档视频地址（**必须在 `init` 成功之后调用**）。
+调用 `initPlayerResources(vids)` 按正安全整数 `vid` 数组拉取并缓存四档视频地址（**必须在 `init` 成功之后调用**）。
 返回 `Promise<SDKResult<CloudVideoPlayInfo[]>>`，不会 reject：
 
 - 成功返回 `{ ok: true, data: CloudVideoPlayInfo[] }`，每条记录包含 `vid` 与四档清晰度地址及大小（`sdUrl` / `hdUrl` / `shdUrl` / `uhdUrl` 及对应 `*Size`）；
+- **64 位整型约定**：`vid` 数值超过 32 位 `int` 上限，强类型端（如 Unity C#）传参与反序列化 `CloudVideoPlayInfo.vid` 均需使用 64 位 `long` 类型，JS 侧需使用安全正整数（`1 ~ 9007199254740991`）；参数非法时记录错误日志并返回 `-405`；
 - 失败返回 `{ ok: false, code, message }` 且不写缓存。
 
 - **自行播放（Unity 或自定义播放器）**：从 `data` 的 `CloudVideoPlayInfo` 按 `vid` 取出所需档位地址直接播放。地址带有效期，每次启动时调用 `initPlayerResources` 实时获取。
@@ -583,7 +584,7 @@ TianmaH5SDK.initPlayerResources([vid, nextVid]).then((prepared) => {
 ### 清晰度与数据源
 
 使用前需先按「视频资源」一章调用 `initPlayerResources(vids)` 缓存对应 `vid` 的地址。
-`setDataSource(vid, quality)` 只从缓存读取；`vid` 未缓存、清晰度不在 1~4 或对应档位没有地址时会返回 `-405`。
+`setDataSource(vid, quality)` 只从缓存读取；`vid` 需使用 64 位正安全整数（`1 ~ 9007199254740991`，强类型端使用 `long`），`vid` 非法或未缓存、清晰度不在 1~4 或对应档位没有地址时会记录错误日志并返回 `-405`。
 第二个参数 `quality` 可以不传：不传时用这个播放器当前的清晰度，新播放器的默认清晰度是高清（720p）。
 传入的清晰度会作为该播放器的当前清晰度，之后再设置地址（包括换一个 `vid`）不传 `quality` 时沿用当前清晰度。
 
@@ -631,7 +632,7 @@ const box = document.getElementById('player-box')
 let player = null
 const created = TianmaH5SDK.playerCreate(box, { autoplay: false }, (result) => {
     if (!result.ok) return console.error(result.code, result.message)
-    // 播放器实例创建完成后再设置地址并播放
+    // 播放器实例创建完成后再设置地址并播放（vid 为 64 位正安全整数）
     player.setDataSource(vid, TianmaH5SDK.PLAYER_QUALITY.SD)
     player.play()
 })
@@ -677,7 +678,7 @@ const elements = created.data
 //           volumeHint / volumeFill / brightnessHint / brightnessFill / speedHint /
 //           speedDrawer / speedDrawerBackdrop / speedDrawerPanel / speedDrawerList / speedDrawerOptions /
 //           qualityDrawer / qualityDrawerBackdrop / qualityDrawerPanel / qualityDrawerList / qualityDrawerOptions
-// gesture 是铺满画面的手势检测层，controls 是控件层，speedDrawer / qualityDrawer 分别是独立的倍速与清晰度选择抽屉
+// gesture 是铺满画面的手势检测层，controls 是控件层，三个 *Hint 提示条直挂 root（独立于控件层显隐），speedDrawer / qualityDrawer 分别是独立的倍速与清晰度选择抽屉
 elements.centerPlay.onclick = () => {
     // 自行读取播放器状态并切换 is-playing class 与图标
 }
@@ -717,7 +718,7 @@ elements.root.remove()
 播放器接入遵循固定 4 步顺序：
 
 1. `init(onResult)` 成功（登录校验完成）；
-2. `initPlayerResources([vid, ...])` 提前拉取并缓存视频四档播放地址（不强制 `await`，确保调用 `setDataSource(vid)` 时对应 `vid` 已完成缓存即可）；
+2. `initPlayerResources([vid, ...])` 提前拉取并缓存视频四档播放地址（`vid` 为 64 位正安全整数，强类型端使用 `long`；不强制 `await`，确保调用 `setDataSource(vid)` 时对应 `vid` 已完成缓存即可）；
 3. `playerCreate(box, options, onResult)` 同步拿到句柄后**立即** `on()` / `onError()` 订阅事件（不会漏掉首次 `loadstart`）；
 4. **必须等到 `onResult` 回调成功（播放器实例创建完成）之后**，才调用 `setDataSource` / `play` / `seekTo` 等动作接口；
 5. **视频是否加载完成**通过 `player.on('loadeddata', cb)`（首帧画面已加载完成）获知，与 `onResult` 职责分开：
@@ -770,25 +771,25 @@ player.off('ended', onEnded)
 动作的结果通过事件回调拿到（如 `on('seeked', ...)`、`on('playing', ...)`），没有单独的结果回调。
 **所有时间都是整数毫秒**。
 
-| 分类 | 接口                                                                           | 说明                                                                                                                                                                                                                                                                     |
-| ---- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 播放 | `play()` / `pause()` / `reset()`                                               | `reset` 清空当前视频源（`getVid()` 归 `0`），保留当前倍速、清晰度以及所有播放器共用的音量与亮度                                                                                                                                                                          |
-| 地址 | `setDataSource(vid, quality)` / `getVid()` / `getQuality()` / `getQualities()` | 按数字 `vid` 从缓存设置视频，`vid` 需先由 `initPlayerResources` 缓存；`quality` 可不传，用播放器当前的清晰度（默认高清）；`getVid()` 读取当前视频 `vid`（未设置或 `reset` 后为 `0`）；`getQuality()` 读取当前清晰度；`getQualities()` 返回当前视频有可用地址的清晰度列表 |
-| 进度 | `seekTo(positionMs)`                                                           | 跳转，如 `seekTo(30000)` 跳到第 30 秒                                                                                                                                                                                                                                    |
-| 进度 | `getCurrentPosition()`                                                         | 当前进度，毫秒                                                                                                                                                                                                                                                           |
-| 进度 | `getDuration()`                                                                | 总时长，毫秒；未加载时为 `0`                                                                                                                                                                                                                                             |
-| 进度 | `getPlayableDuration()`                                                        | 已缓冲到的位置，毫秒                                                                                                                                                                                                                                                     |
-| 状态 | `getPlayState()`                                                               | `1` 播放、`2` 暂停、`3` 结束                                                                                                                                                                                                                                             |
-| 信息 | `getVideoWidth()` / `getVideoHeight()`                                         | 视频宽高（像素）                                                                                                                                                                                                                                                         |
-| 信息 | `getBrightness()` / `setBrightness(brightness)`                                | 所有播放器共用的屏幕亮度，`0~100`（按 1 取整）；变化时每个播放器都派发 `brightnesschange` 事件                                                                                                                                                                           |
-| 声音 | `getVolume()` / `setVolume(volume)`                                            | 所有播放器共用的系统音量，`0~100`（按 1 取整）；变化时每个播放器都派发 `volumechange` 事件                                                                                                                                                                               |
-| 声音 | `setMute(muted)`                                                               | 静音开关；如需读取静音状态，由接入方自行记录                                                                                                                                                                                                                             |
-| 倍速 | `setPlaybackRate(rate)` / `getPlaybackRate()`                                  | 设置 / 读取当前倍速，只接受 `PLAYER_PLAYBACK_RATE` 的六档                                                                                                                                                                                                                |
-| 尺寸 | `resize(width, height)`                                                        | 播放器宽高，像素                                                                                                                                                                                                                                                         |
-| 事件 | `on(name, listener)`                                                           | 订阅播放事件；事件名必须是「事件」一节列出的名字                                                                                                                                                                                                                         |
-| 事件 | `off(name, listener)`                                                          | 取消订阅；必传订阅时的同一个回调函数，不传返回 `-405`                                                                                                                                                                                                                    |
-| 事件 | `onError(listener)`                                                            | 订阅播放出错；回调收到 `{ ok: false, code, message }`                                                                                                                                                                                                                    |
-| 销毁 | `dispose()`                                                                    | 销毁播放器并释放资源                                                                                                                                                                                                                                                     |
+| 分类 | 接口                                                                           | 说明                                                                                                                                                                                                                                                                                                                                                                |
+| ---- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 播放 | `play()` / `pause()` / `reset()`                                               | `reset` 清空当前视频源（`getVid()` 归 `0`），保留当前倍速、清晰度以及所有播放器共用的音量与亮度                                                                                                                                                                                                                                                                     |
+| 地址 | `setDataSource(vid, quality)` / `getVid()` / `getQuality()` / `getQualities()` | 按 64 位正安全整数 `vid`（`1 ~ 9007199254740991`，强类型端使用 `long`）从缓存设置视频，`vid` 需先由 `initPlayerResources` 缓存，非法时记录错误日志并返回 `-405`；`quality` 可不传，用播放器当前的清晰度（默认高清）；`getVid()` 读取当前视频 `vid`（未设置或 `reset` 后为 `0`）；`getQuality()` 读取当前清晰度；`getQualities()` 返回当前视频有可用地址的清晰度列表 |
+| 进度 | `seekTo(positionMs)`                                                           | 跳转，如 `seekTo(30000)` 跳到第 30 秒                                                                                                                                                                                                                                                                                                                               |
+| 进度 | `getCurrentPosition()`                                                         | 当前进度，毫秒                                                                                                                                                                                                                                                                                                                                                      |
+| 进度 | `getDuration()`                                                                | 总时长，毫秒；未加载时为 `0`                                                                                                                                                                                                                                                                                                                                        |
+| 进度 | `getPlayableDuration()`                                                        | 已缓冲到的位置，毫秒                                                                                                                                                                                                                                                                                                                                                |
+| 状态 | `getPlayState()`                                                               | `1` 播放、`2` 暂停、`3` 结束                                                                                                                                                                                                                                                                                                                                        |
+| 信息 | `getVideoWidth()` / `getVideoHeight()`                                         | 视频宽高（像素）                                                                                                                                                                                                                                                                                                                                                    |
+| 信息 | `getBrightness()` / `setBrightness(brightness)`                                | 所有播放器共用的屏幕亮度，`0~100`（按 1 取整）；变化时每个播放器都派发 `brightnesschange` 事件                                                                                                                                                                                                                                                                      |
+| 声音 | `getVolume()` / `setVolume(volume)`                                            | 所有播放器共用的系统音量，`0~100`（按 1 取整）；变化时每个播放器都派发 `volumechange` 事件                                                                                                                                                                                                                                                                          |
+| 声音 | `setMute(muted)`                                                               | 静音开关；如需读取静音状态，由接入方自行记录                                                                                                                                                                                                                                                                                                                        |
+| 倍速 | `setPlaybackRate(rate)` / `getPlaybackRate()`                                  | 设置 / 读取当前倍速，只接受 `PLAYER_PLAYBACK_RATE` 的六档                                                                                                                                                                                                                                                                                                           |
+| 尺寸 | `resize(width, height)`                                                        | 播放器宽高，像素                                                                                                                                                                                                                                                                                                                                                    |
+| 事件 | `on(name, listener)`                                                           | 订阅播放事件；事件名必须是「事件」一节列出的名字                                                                                                                                                                                                                                                                                                                    |
+| 事件 | `off(name, listener)`                                                          | 取消订阅；必传订阅时的同一个回调函数，不传返回 `-405`                                                                                                                                                                                                                                                                                                               |
+| 事件 | `onError(listener)`                                                            | 订阅播放出错；回调收到 `{ ok: false, code, message }`                                                                                                                                                                                                                                                                                                               |
+| 销毁 | `dispose()`                                                                    | 销毁播放器并释放资源                                                                                                                                                                                                                                                                                                                                                |
 
 > 音量与亮度在所有播放器实例间共用；清晰度与倍速按播放器实例独立维护。
 
@@ -830,6 +831,7 @@ player.setDataSource(vid, TianmaH5SDK.PLAYER_QUALITY.UHD)
 
 备注：
 
+- 切换清晰度或切换为**另一个视频**时，传入的 `vid` / `newVid` 均需为 64 位正安全整数（强类型端使用 `long`）且已由 `initPlayerResources` 缓存；参数非法时记录错误日志并返回 `-405`，不影响当前播放。
 - 切换为**另一个视频**时，调用 `setDataSource(newVid, quality)` 直接替换数据源并从头加载。
 - 需要让**当前视频**从头重新加载时，先调用 `reset()` 再调用 `setDataSource(vid, quality)`。
 - 切换清晰度期间若网络异常导致新清晰度加载失败，当前播放会继续保持原清晰度不受中断。
@@ -921,47 +923,47 @@ player.on('pause', onState)
 ### 使用限制
 
 - 播放器使用浏览器原生的播放能力，视频格式需为 H.264 编码的 MP4。
-- 视频资源先通过 `initPlayerResources(vids)` 缓存，`setDataSource(vid, quality?)` 接受正整数 `vid` 与 `PLAYER_QUALITY` 清晰度枚举。
+- 视频资源先通过 `initPlayerResources(vids)` 缓存，`setDataSource(vid, quality?)` 接受正安全整数 `vid`（64 位整型，`1 ~ 9007199254740991`）与 `PLAYER_QUALITY` 清晰度枚举。
 - 需要单次监听时，在回调里调用 `off(name, listener)` 取消订阅。
 
 ## 错误码
 
-| code                      | 含义                                                                                                           |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `-1` / `-2` / `-3` / `-4` | 网络错误 / 超时 / HTTP 错误 / 协议错误                                                                         |
-| `-101` / `-102`           | 宿主桥不可用 / 桥返回非法（含启动参数缺 token）                                                                |
-| `-111`                    | 玩法场景事件名非法、`params` 不是对象或无法序列化为 JSON                                                       |
-| `-112`                    | `updateSplashProgress` 的 `progress` 不是 `0~100` 的数字                                                       |
-| `-113`                    | 宿主事件监听 `on*Listener` / `off*Listener` 传入了非函数的 `callback`                                          |
-| `-201`                    | 文件路径非法                                                                                                   |
-| `-202`                    | 云端文件不存在或尚未通过 SDK 上传                                                                              |
-| `-203`                    | 文件服务未就绪                                                                                                 |
-| `-204`                    | 上传未知错误                                                                                                   |
-| `-205`                    | 文件服务响应异常                                                                                               |
-| `-206`                    | 文件上传凭证缺失                                                                                               |
-| `-207`                    | 文件上传失败（含服务端拒绝：大小、MIME 等，错误信息带服务端返回内容）                                          |
-| `-209`                    | 文件后缀不支持（没有后缀或不在上传白名单）                                                                     |
-| `-210`                    | 本地路径非法                                                                                                   |
-| `-211`                    | 本地文件/目录不存在                                                                                            |
-| `-212`                    | 本地写入失败                                                                                                   |
-| `-213`                    | 本地存储不可用（IndexedDB 不存在、被拒绝或打开失败，具体见 message）                                           |
-| `-214`                    | 文件内容为空（上传或本地写入）                                                                                 |
-| `-301`                    | 商品不存在                                                                                                     |
-| `-302`                    | 已有购买或充值流程进行中                                                                                       |
-| `-304`                    | 用户取消                                                                                                       |
-| `-305`                    | 一次性商品或复合礼包已购                                                                                       |
-| `-306`                    | 档位未就绪                                                                                                     |
-| `-307`                    | 兑换未知异常                                                                                                   |
-| `-308`                    | 订单校验失败                                                                                                   |
-| `-309`                    | 下单未知异常                                                                                                   |
-| `-310`                    | 购买未知异常                                                                                                   |
-| `-402`                    | 没有引入播放器模块 `tianma-player.js`，或创建时工厂未返回实例                                                  |
-| `-403`                    | 播放器已销毁                                                                                                   |
-| `-404`                    | 播放器容器不存在                                                                                               |
-| `-405`                    | 播放器数据源或参数非法（`vid` 为空或未初始化缓存、清晰度不在 1~4、对应清晰度无视频地址、跳转位置或倍速不合法） |
-| `-410`                    | 播放器返回了未归类的播放错误码                                                                                 |
-| `-411` ~ `-417`           | 播放出错：播放被中止 / 网络错误 / 解码失败或格式不支持 / 无法加载 / 视频已加密 / 其他播放错误                  |
-| `-999`                    | 未分类错误                                                                                                     |
-| 正数                      | 服务端业务码，原样透传                                                                                         |
+| code                      | 含义                                                                                                                   |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `-1` / `-2` / `-3` / `-4` | 网络错误 / 超时 / HTTP 错误 / 协议错误                                                                                 |
+| `-101` / `-102`           | 宿主桥不可用 / 桥返回非法（含启动参数缺 token）                                                                        |
+| `-111`                    | 玩法场景事件名非法、`params` 不是对象或无法序列化为 JSON                                                               |
+| `-112`                    | `updateSplashProgress` 的 `progress` 不是 `0~100` 的数字                                                               |
+| `-113`                    | 宿主事件监听 `on*Listener` / `off*Listener` 传入了非函数的 `callback`                                                  |
+| `-201`                    | 文件路径非法                                                                                                           |
+| `-202`                    | 云端文件不存在或尚未通过 SDK 上传                                                                                      |
+| `-203`                    | 文件服务未就绪                                                                                                         |
+| `-204`                    | 上传未知错误                                                                                                           |
+| `-205`                    | 文件服务响应异常                                                                                                       |
+| `-206`                    | 文件上传凭证缺失                                                                                                       |
+| `-207`                    | 文件上传失败（含服务端拒绝：大小、MIME 等，错误信息带服务端返回内容）                                                  |
+| `-209`                    | 文件后缀不支持（没有后缀或不在上传白名单）                                                                             |
+| `-210`                    | 本地路径非法                                                                                                           |
+| `-211`                    | 本地文件/目录不存在                                                                                                    |
+| `-212`                    | 本地写入失败                                                                                                           |
+| `-213`                    | 本地存储不可用（IndexedDB 不存在、被拒绝或打开失败，具体见 message）                                                   |
+| `-214`                    | 文件内容为空（上传或本地写入）                                                                                         |
+| `-301`                    | 商品不存在                                                                                                             |
+| `-302`                    | 已有购买或充值流程进行中                                                                                               |
+| `-304`                    | 用户取消                                                                                                               |
+| `-305`                    | 一次性商品或复合礼包已购                                                                                               |
+| `-306`                    | 档位未就绪                                                                                                             |
+| `-307`                    | 兑换未知异常                                                                                                           |
+| `-308`                    | 订单校验失败                                                                                                           |
+| `-309`                    | 下单未知异常                                                                                                           |
+| `-310`                    | 购买未知异常                                                                                                           |
+| `-402`                    | 没有引入播放器模块 `tianma-player.js`，或创建时工厂未返回实例                                                          |
+| `-403`                    | 播放器已销毁                                                                                                           |
+| `-404`                    | 播放器容器不存在                                                                                                       |
+| `-405`                    | 播放器数据源或参数非法（`vid` 非正安全整数或未初始化缓存、清晰度不在 1~4、对应清晰度无视频地址、跳转位置或倍速不合法） |
+| `-410`                    | 播放器返回了未归类的播放错误码                                                                                         |
+| `-411` ~ `-417`           | 播放出错：播放被中止 / 网络错误 / 解码失败或格式不支持 / 无法加载 / 视频已加密 / 其他播放错误                          |
+| `-999`                    | 未分类错误                                                                                                             |
+| 正数                      | 服务端业务码，原样透传                                                                                                 |
 
 服务端返回的 `code` + `message` 优先原样透出；只有无法分类的异常才使用本地兜底码。

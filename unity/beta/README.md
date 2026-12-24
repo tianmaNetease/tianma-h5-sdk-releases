@@ -1,6 +1,6 @@
 # 天马 H5 SDK（Unity WebGL）
 
-版本：`1.0.3-beta.4`
+版本：`1.0.3-beta.5`
 
 这个包是 H5 SDK 的 Unity WebGL 适配层。  
 SDK 详细功能参考 [`SDK.md`](SDK.md)；本文只说明 Unity 侧产物、启动方式和桥接的特殊处理。
@@ -126,7 +126,7 @@ C# 业务
 - `OnPostGameReplayListener(Action cb)` / `OffPostGameReplayListener(Action cb)`、`OnPostGameStoryTreeListener(Action cb)` / `OffPostGameStoryTreeListener(Action cb)`：成对按引用订阅或取消局后推荐「重玩」/「故事树」回调，宿主事件经 `requestId=0` 全局通道回传触发
 - `OnTrialPausedListener(Action cb)` / `OffTrialPausedListener(Action cb)`：试玩时间耗尽时触发，SDK 会在上层弹出引导购买页，业务需暂停游戏表现
 - `OnTrialResumedListener(Action cb)` / `OffTrialResumedListener(Action cb)`：对偶恢复事件，完成购买后触发，业务据此恢复游戏表现
-- `InitPlayerResources(long[] vids, Action<string> onResult)`：按 `vid` 列表拉取视频各档位播放地址（异步返回 `SDKResult<CloudVideoPlayInfo[]>` JSON）
+- `InitPlayerResources(long[] vids, Action<string> onResult)`：按 `vid` 列表拉取视频各档位播放地址（异步返回 `SDKResult<CloudVideoPlayInfo[]>` JSON）。`vid` 超过 32 位 `int` 上限，传参以及业务反序列化 `CloudVideoPlayInfo.vid` 均需使用 64 位 `long` 类型（有效范围 `1 ~ 9007199254740991L`）；入参为 `null`、空数组或包含越界/非正 `vid` 时会输出 `Debug.LogError` 并立即以 `-999` 回调
 - `TrackEvent(string eventName, string paramsJson)`：同步上报玩法场景事件，`paramsJson` 为该事件的业务字段 JSON 对象字符串，对应 H5 的 `SDKResult<null>`
 - `IsOnlyBuyOnce(productJson)`：同步返回 `bool`
 - 其余接口：与 `index.ts` 同名、首字母大写，通过 `Action<string> onResult` 返回 `SDKResult` JSON；文件服务包含 `HasUploaded`

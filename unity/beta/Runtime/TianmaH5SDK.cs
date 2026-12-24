@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
+using UnityEngine;
 
 /// <summary>
 /// 天马 H5 SDK 的 Unity WebGL 壳（对外 API）。
@@ -126,9 +127,30 @@ public static partial class TianmaH5SDK
         if (_onTrialResumed == null) NativeOffTrialResumedListener();
     }
 
+    // JS Number.MAX_SAFE_INTEGER（2^53 - 1）：超出此范围的 long 经 JSON.parse 会丢失精度
+    private const long MaxSafeJsInteger = 9007199254740991L;
+
     /// <summary>拉取指定 vid 列表的视频播放地址（Unity 侧只取播放地址，播放器与 UI 由 Unity 自行实现）</summary>
     public static void InitPlayerResources(long[] vids, Action<string> onResult)
     {
+        if (vids == null || vids.Length == 0)
+        {
+            const string message = "InitPlayerResources 参数非法：vids 不能为空";
+            Debug.LogError($"[TianmaH5SDK] {message}");
+            onResult?.Invoke(FailureJson(message));
+            return;
+        }
+        for (var i = 0; i < vids.Length; i++)
+        {
+            var vid = vids[i];
+            if (vid <= 0 || vid > MaxSafeJsInteger)
+            {
+                var message = $"InitPlayerResources 参数非法：vids[{i}]={vid} 必须是 1~{MaxSafeJsInteger} 的 long 正整数（避免 32 位 int 溢出）";
+                Debug.LogError($"[TianmaH5SDK] {message}");
+                onResult?.Invoke(FailureJson(message));
+                return;
+            }
+        }
         var vidsJson = FormatLongArrayJson(vids);
         var requestId = Register(onResult);
         try

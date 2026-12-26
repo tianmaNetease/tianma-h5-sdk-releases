@@ -1,6 +1,6 @@
 # 天马 H5 SDK 功能接入说明
 
-版本：`1.0.3-beta.5`
+版本：`1.0.3-beta.6`
 
 本文件按 `src/scripts/index.ts` 的对外导出顺序组织，描述所有接入方式共用的能力。  
 各平台的文件位置、引入方式和启动流程见包内 `README.md` 或产物仓库 `docs/<platform>.md`。
@@ -57,7 +57,7 @@ type SDKResult<T> = { ok: true; data: T } | { ok: false; code: number; message: 
 
 ## 扫码预览模式
 
-扫码预览模式下 `openCharge` 不可用，调用时按充值页关闭返回成功。
+扫码预览模式下调用 `payProduct` 由宿主返回 `-315`（扫码预览模式下不可支付）。
 
 ## 埋点
 
@@ -135,19 +135,15 @@ trackEvent('tianma_ending_reach', {
 | --------------------------------------- | ------------------------------------ |
 | 查找商品 / 展示 / `payProduct`          | `product.productId`                  |
 | `isAlreadyBought` / `getPurchaseCounts` | `product.productId`                  |
-| `buyGoods(goodsId, count)`              | `product.id`                         |
 | 从 `childrenList` 找子商品              | `child.id` 匹配子商品的 `product.id` |
-| `exchangeCoin(coinId, count)`           | 档位 `coin.id`                       |
 
 > **复合礼包规则（重点）**
 >
 > - 复合礼包整体只能购买一次；购买前只需校验复合礼包自身已购，子商品已购不拦截。
 > - 复合礼包购买成功时，返回结果与购买次数查询都会同时包含复合礼包和子商品。
 > - **如果复合礼包里包含玩家此前已购买过的一次性限购子商品，服务端本次不会重复下发该子商品。**
-> - 因此本次购买返回（`payProduct` / `buyGoods`）不会包含该子商品；复合礼包自身与其余子商品正常返回。
+> - 因此本次购买返回（`payProduct`）不会包含该子商品；复合礼包自身与其余子商品正常返回。
 > - `getPurchaseCounts()` 查询历史总量时，该子商品次数保持原有的 1 次不变，不会累加为 2。
-
-- `getExchangeCoins()` 是兑换档位查询接口；`exchangeCoin()` 才是执行兑换
 
 ### 数据结构
 
@@ -157,7 +153,7 @@ trackEvent('tianma_ending_reach', {
 
 | 字段           | 类型                 | 说明                                             |
 | -------------- | -------------------- | ------------------------------------------------ |
-| `id`           | `number`             | 商品数字主键，`buyGoods` 用                      |
+| `id`           | `number`             | 商品数字主键                                     |
 | `productId`    | `string`             | 商品业务编号                                     |
 | `name`         | `string`             | 商品名                                           |
 | `type`         | `number`             | 商品类型；业务固定 `4`，SDK 不消费，缺失时为 `0` |
@@ -172,37 +168,9 @@ trackEvent('tianma_ending_reach', {
 | `id`    | `number` | 子商品数字 id，对应子商品的 `MallProduct.id` |
 | `total` | `number` | 金额                                         |
 
-#### ExchangeCoinConfig
-
-`getExchangeCoins()` 返回的兑换档位。
-
-| 字段             | 类型     | 说明                         |
-| ---------------- | -------- | ---------------------------- |
-| `id`             | `number` | 档位 id，`exchangeCoin` 用   |
-| `name`           | `string` | 档位名                       |
-| `price`          | `number` | 价格，单位金马尼             |
-| `coin`           | `number` | 每档兑换的作品币数量         |
-| `canBuyMultiple` | `number` | `1` 可按数量兑换，`0` 固定档 |
-| `coinAlias`      | `string` | 作品币别名                   |
-| `gameId`         | `number` | 作品 id                      |
-
-#### MallExchangeResult
-
-`exchangeCoin()` 成功时 `data`。
-
-| 字段         | 类型     | 说明                |
-| ------------ | -------- | ------------------- |
-| `payOrderId` | `number` | 待轮询的支付订单 id |
-
-#### MallPayOrderStatus
-
-`getPayOrderStatus()` 成功时 `data`。
-
-| 字段     | 类型     | 说明         |
-| -------- | -------- | ------------ |
-| `status` | `number` | `1` 支付成功 |
-
 #### MallPurchaseCounts
+
+用户的购买记录，记录每个商品对应的购买次数（`productId → 购买次数`）。
 
 ```ts
 type MallPurchaseCounts = Record<string, number>
@@ -217,153 +185,35 @@ type MallPurchaseCounts = Record<string, number>
 
 ```ts
 getPurchaseCounts(): Promise<SDKResult<MallPurchaseCounts>>
-buyGoods(goodsId: number, count: number): Promise<SDKResult<MallPurchaseCounts>>
 payProduct(
     productId: string,
-    name: string,
-    image: string,
+    overrideProductName?: string,
+    image?: string,
 ): Promise<SDKResult<MallPurchaseCounts>>
 ```
 
-- `payProduct` / `buyGoods`：复合礼包会同时返回复合礼包与命中子商品的次数
-- `getPurchaseCounts()`：服务端会同时下发复合礼包与子商品验证码，两者都会返回
+- `payProduct`：返回本次购买记录（各命中商品的购买次数；复合礼包同时包含复合礼包自身与本次解锁的子商品）
+- `getPurchaseCounts()`：返回历史累计购买记录（服务端会同时下发复合礼包与子商品验证码，两者都会计入）
 
-### 方式一：自己接入
+### 查询与购买
 
-#### 1. 查询商品
+#### 1. 查询商品、余额与已购
 
 ```js
 const products = await getProducts()
-const product = products.data.find((item) => item.productId === productId)
-```
-
-- `getProducts()` 返回 `MallProduct[]`；业务侧请先确认 `products.ok === true` 且目标商品真实存在，再进入后续查询与购买流程
-- `product.price` / `payType` / `childrenList` 按接口返回使用
-- 商品 id 与数量规则见「商品与币种前提」
-
-#### 2. 查询余额与档位
-
-```js
 const balance = await getBalance()
-const coins = await getExchangeCoins()
-```
-
-- `getBalance()` 返回 `{ coin, tianma }`
-- `getExchangeCoins()` 返回兑换档位；取第一个 `canBuyMultiple === 1` 的档位
-- 兑换用档位的 `coin.id` 调 `exchangeCoin`
-
-#### 3. 判断已购与限购
-
-```js
-const once = isOnlyBuyOnce(product)
-const bought = await isAlreadyBought(product.productId)
 const counts = await getPurchaseCounts()
-
-if (once.ok && once.data) {
-    // 一次性商品
-}
+const bought = await isAlreadyBought(productId)
+const once = isOnlyBuyOnce(product)
 ```
 
-- `isOnlyBuyOnce(product)`：同步返回 `SDKResult<boolean>`，按商品对象的 `payType === 1` 或复合礼包（`childrenList` 非空）判断是否为一次性限购商品；
-  复合礼包「只能买一次」由 `payProduct` 判断，单独接入时通过 `isAlreadyBought(product.productId)` 校验
-- `isAlreadyBought(productId)`：内部拉已购验证码并比对
-- `getPurchaseCounts()`：返回 `{ [productId]: 购买次数 }`；复合礼包与子商品都会返回
-- 一次性商品已购时不要再次购买
+- `getProducts()` 返回 `MallProduct[]`
+- `getBalance()` 返回 `{ coin, tianma }`
+- `getPurchaseCounts()` 返回 `{ [productId]: 购买次数 }`
+- `isAlreadyBought(productId)` 判断商品是否已购
+- `isOnlyBuyOnce(product)` 同步返回 `SDKResult<boolean>`，判断商品是否为一次性限购（`payType === 1` 或 `childrenList` 非空）
 
-复合礼包整体只能购买一次，只需校验复合礼包自身：
-
-```js
-const bundleBought = await isAlreadyBought(product.productId)
-if (bundleBought.ok && bundleBought.data) {
-    // 复合礼包已购，整单不可购买
-    return
-}
-```
-
-- 复合礼包整体只允许购买一次；子商品已购、返回次数与 `getPurchaseCounts()` 的规则见上文「复合礼包规则（重点）」。
-
-#### 4. 判断是否需要兑换或充值
-
-- 作品币足够：直接购买
-- 作品币不足：由业务决定兑换数量并手动兑换
-- 金马尼不足：拉起充值页购买金马尼
-
-金额计算属于业务侧 UI 逻辑，SDK 不参与。
-
-#### 5. 作品币不足
-
-作品币不足时，先让玩家选择是否用金马尼兑换作品币。
-
-**金马尼足够**：
-
-```js
-const exchangeCount = 10 // 业务按商品价格和余额自行决定
-const exchange = await exchangeCoin(coinConfig.id, exchangeCount)
-if (!exchange.ok) return
-
-let paid = false
-await delay(1000) // 兑换后先等 1 秒
-for (let i = 0; i < 15; i += 1) {
-    const status = await getPayOrderStatus(exchange.data.payOrderId)
-    if (status.ok && status.data.status === 1) {
-        paid = true
-        break
-    }
-    if (i < 14) await delay(2000) // 之后每 2 秒一次
-}
-if (!paid) return
-```
-
-- `exchangeCoin(coinId, count)`：金马尼兑换作品币，返回 `{ payOrderId }`
-- 兑换份数由业务决定；金马尼与作品币 1:1
-- 示例中的 `delay(ms)` 由业务侧自行实现（例如 `new Promise((resolve) => setTimeout(resolve, ms))`）
-- `getPayOrderStatus(orderId)`：轮询 `{ status }`
-- `status === 1` 才算支付成功
-- 轮询：首次等待 1 秒，之后每 2 秒一次，共 15 次
-- 兑换成功后进入第 6 步
-
-**金马尼也不足**：
-
-```js
-const charged = await openCharge()
-if (!charged.ok) return
-
-const nextBalance = await getBalance()
-if (!nextBalance.ok) return
-
-// 金马尼到账后，再按上面的流程兑换作品币
-```
-
-- `openCharge()` 拉起充值页，购买的是金马尼；充值页关闭后 resolve
-- 返回 `SDKResult`
-- 充值成功后重新查余额
-- 金马尼足够后，再调用 `exchangeCoin` 兑换作品币
-- 兑换成功后进入第 6 步
-
-#### 6. 调用 buyGoods 完成购买
-
-作品币足够后，调用 `buyGoods`：
-
-```js
-const count = product.payType === 1 ? 1 : selectedCount // 1~99
-const result = await buyGoods(product.id, count)
-if (!result.ok) {
-    // 作品币不足返回 520011，其余错误透传
-    return
-}
-
-const counts = result.data // MallPurchaseCounts
-```
-
-- 入参是商品数字 `id` 和数量
-- 一次性商品必须传 `1`
-- 无限次数商品数量 `1~99`
-- 作品币不足会返回 `520011`
-- `result.ok === true` 表示本次 `count` 次全部成功；失败整体回滚
-- 已兑换的作品币不可转换回金马尼
-- 成功时直接返回购买详情 `MallPurchaseCounts`，不需要再查购买次数
-
-### 方式二：一键购买
+#### 2. 发起购买
 
 ```js
 const result = await payProduct(
@@ -373,58 +223,27 @@ const result = await payProduct(
 )
 ```
 
-`payProduct` 按以下流程执行：
-
-1. 调用 `getProducts()`，按 `productId` 精确匹配商品；未命中返回 `-301`
-2. 调用 `getBalance()` 查作品币 + 金马尼
-3. 按 `orientationMode` 打开 SDK 购买页
-4. 玩家确认后校验复合礼包整体是否已购
-5. 作品币足够：直接 `buyGoods`
-6. 作品币不足、玩家选择用金马尼兑换作品币：`getExchangeCoins` 取 `canBuyMultiple === 1` 档位 → `exchangeCoin` → `getPayOrderStatus` 轮询 → `buyGoods`
-7. 金马尼也不足：`openCharge()` 购买金马尼 → 刷新余额 → 保留购买页 → 玩家再次确认；充值失败同样刷新并提示，页面保留
-8. 下单成功返回 `{ ok: true, data: MallPurchaseCounts }`，SDK 自动 toast「购买成功」
-
-`openCharge` 与 `payProduct` 各自同时只允许一个。第 7 步若充值页已经打开，`payProduct` 不结束流程，提示失败并保留购买页，玩家可稍后重试或关闭，不会等待或重复拉起充值。
-
-`payProduct` 展示覆盖：
-
-- 图片加载失败回退默认图
-- SDK 不自动读取玩家本地图片，需业务提供地址
-
-### 两种方式的关系
-
-- 两套方式互相独立，不要求同时使用
-- `payProduct` 不要求业务先调用 `mall-service` 查询接口
-- 自己接入时，购买页、兑换展示、充值后刷新都由业务自己处理
-- 两种方式都统一返回 `SDKResult`，成功 / 失败处理方式一致
+- `overrideProductName` 与 `image` 为可选参数，不传时默认使用商品原名称与默认图标；`image` 支持本地路径或 http 路径
+- 同一时刻只允许一条购买流程，重复调用返回 `-302`
+- 购买成功返回 `{ ok: true, data: MallPurchaseCounts }` 并提示「购买成功」；用户主动关闭支付页返回 `-314`（不弹提示）；试玩期不可购返回 `-311`、其他失败透传错误码并提示「购买失败」
 
 ### 接口清单
 
 #### 查询
 
-| API                          | 返回 `data`            | 说明                                                                                           |
-| ---------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------- |
-| `getProducts()`              | `MallProduct[]`        | 商品列表                                                                                       |
-| `getExchangeCoins()`         | `ExchangeCoinConfig[]` | 作品币兑换档位                                                                                 |
-| `getBalance()`               | `{ coin, tianma }`     | 作品币 + 金马尼余额                                                                            |
-| `getPurchaseCounts()`        | `MallPurchaseCounts`   | 按 `productId` 统计购买次数                                                                    |
-| `isAlreadyBought(productId)` | `boolean`              | 是否购买过                                                                                     |
-| `isOnlyBuyOnce(product)`     | `boolean`              | 同步返回，是否一次性限购商品（`payType === 1` 或复合礼包 `childrenList` 非空），入参是商品对象 |
+| API                          | 返回 `data`          | 说明                                                                                           |
+| ---------------------------- | -------------------- | ---------------------------------------------------------------------------------------------- |
+| `getProducts()`              | `MallProduct[]`      | 商品列表                                                                                       |
+| `getBalance()`               | `{ coin, tianma }`   | 作品币 + 金马尼余额                                                                            |
+| `getPurchaseCounts()`        | `MallPurchaseCounts` | 查询用户历史购买记录（各商品累计购买次数）                                                     |
+| `isAlreadyBought(productId)` | `boolean`            | 是否购买过                                                                                     |
+| `isOnlyBuyOnce(product)`     | `boolean`            | 同步返回，是否一次性限购商品（`payType === 1` 或复合礼包 `childrenList` 非空），入参是商品对象 |
 
 #### 动作
 
-| API                                        | 返回 `data`          | 说明                               |
-| ------------------------------------------ | -------------------- | ---------------------------------- |
-| `exchangeCoin(coinId, count)`              | `{ payOrderId }`     | 金马尼兑换作品币                   |
-| `buyGoods(goodsId: number, count: number)` | `MallPurchaseCounts` | 用作品币直接下单，返回本次购买次数 |
-| `getPayOrderStatus(orderId)`               | `{ status }`         | `status === 1` 为支付成功          |
-| `openCharge()`                             | `null`               | 拉起充值页，等待关闭               |
-| `payProduct(productId, name, image)`       | `MallPurchaseCounts` | 完整购买流程，返回本次购买次数     |
-
-### 通用限制
-
-- `buyGoods` 的 `result.ok === true` 表示本次全部次数成功；失败整体回滚
-- 已兑换的作品币不可转换回金马尼
+| API                                                   | 返回 `data`          | 说明                                               |
+| ----------------------------------------------------- | -------------------- | -------------------------------------------------- |
+| `payProduct(productId, overrideProductName?, image?)` | `MallPurchaseCounts` | 拉起宿主原生支付页，返回本次购买的商品及已购买个数 |
 
 ## 文件服务
 
@@ -822,19 +641,19 @@ player.getPlaybackRate() // { ok: true, data: 1.5 }
 
 ### 切换清晰度
 
-切换**同一个视频**的清晰度时，直接调用 `setDataSource(vid, quality)` 即可，当前播放进度、播放状态与倍速会自动保持，新清晰度就绪后平滑切换并派发 `qualitychange`：
+切换**同一个视频**的清晰度时，直接调用 `setDataSource(vid, quality)`，当前播放进度、播放状态与倍速会自动保持，新清晰度就绪后平滑切换并派发 `qualitychange`：
 
 ```js
-// 例：播放中或暂停中直接切到超清（无需调用 reset）
+// 例：播放中或暂停中直接切到超清
 player.setDataSource(vid, TianmaH5SDK.PLAYER_QUALITY.UHD)
 ```
 
 备注：
 
-- 切换清晰度或切换为**另一个视频**时，传入的 `vid` / `newVid` 均需为 64 位正安全整数（强类型端使用 `long`）且已由 `initPlayerResources` 缓存；参数非法时记录错误日志并返回 `-405`，不影响当前播放。
-- 切换为**另一个视频**时，调用 `setDataSource(newVid, quality)` 直接替换数据源并从头加载。
-- 需要让**当前视频**从头重新加载时，先调用 `reset()` 再调用 `setDataSource(vid, quality)`。
-- 切换清晰度期间若网络异常导致新清晰度加载失败，当前播放会继续保持原清晰度不受中断。
+- 传入的 `vid` / `newVid` 需为 64 位正安全整数（强类型端使用 `long`）且已由 `initPlayerResources` 缓存；参数非法时记录错误日志并返回 `-405`，当前播放保持不变。
+- 同视频切换清晰度期间，若网络异常导致新清晰度加载失败，当前播放会继续保持原清晰度。
+- 同视频需要从头播放时，调用 `seekTo(0)`。
+- 切换为**另一个视频**时，先调用 `reset()` 再调用 `setDataSource(newVid, quality)`，会从头加载新视频并停在首帧（倍速保留），需调用 `play()` 开始播放；同一个播放器换源加载期间会有短暂黑屏，如需不同视频间无缝衔接请参考下方「预加载与首帧就绪」。
 
 ### 预加载与首帧就绪
 

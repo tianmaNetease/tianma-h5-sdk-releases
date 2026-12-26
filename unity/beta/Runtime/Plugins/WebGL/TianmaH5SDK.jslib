@@ -172,12 +172,6 @@ mergeInto(LibraryManager.library, {
     });
   },
 
-  getExchangeCoins: function (requestId) {
-    tianmaPromise(requestId, function (sdk) {
-      return sdk.getExchangeCoins();
-    });
-  },
-
   getBalance: function (requestId) {
     tianmaPromise(requestId, function (sdk) {
       return sdk.getBalance();
@@ -196,36 +190,11 @@ mergeInto(LibraryManager.library, {
     });
   },
 
-  exchangeCoin: function (coinId, count, requestId) {
-    tianmaPromise(requestId, function (sdk) {
-      return sdk.exchangeCoin(coinId, count);
-    });
-  },
-
-  buyGoods: function (goodsId, count, requestId) {
-    tianmaPromise(requestId, function (sdk) {
-      return sdk.buyGoods(goodsId, count);
-    });
-  },
-
-  getPayOrderStatus: function (orderId, requestId) {
-    tianmaPromise(requestId, function (sdk) {
-      return sdk.getPayOrderStatus(orderId);
-    });
-  },
-
-  // H5 对外 openCharge 无参数；金额由 H5 桥内部固定传 0
-  openCharge: function (requestId) {
-    tianmaPromise(requestId, function (sdk) {
-      return sdk.openCharge();
-    });
-  },
-
-  payProduct: function (productId, name, image, requestId) {
+  payProduct: function (productId, overrideProductName, image, requestId) {
     tianmaPromise(requestId, function (sdk) {
       return sdk.payProduct(
         cString(productId),
-        cString(name),
+        cString(overrideProductName),
         cString(image)
       );
     });
@@ -593,14 +562,9 @@ mergeInto(LibraryManager.library, {
   freeDownloadBuffer__deps: ['free'],
   initPlayerResources__deps: ['$cString', '$tianmaPromise'],
   getProducts__deps: ['$tianmaPromise'],
-  getExchangeCoins__deps: ['$tianmaPromise'],
   getBalance__deps: ['$tianmaPromise'],
   getPurchaseCounts__deps: ['$tianmaPromise'],
   isAlreadyBought__deps: ['$cString', '$tianmaPromise'],
-  exchangeCoin__deps: ['$tianmaPromise'],
-  buyGoods__deps: ['$tianmaPromise'],
-  getPayOrderStatus__deps: ['$tianmaPromise'],
-  openCharge__deps: ['$tianmaPromise'],
   payProduct__deps: ['$cString', '$tianmaPromise'],
   uploadFromMemory__deps: ['$cString', '$heapView', '$tianmaPromise'],
   uploadFromLocal__deps: ['$cString', '$tianmaPromise'],

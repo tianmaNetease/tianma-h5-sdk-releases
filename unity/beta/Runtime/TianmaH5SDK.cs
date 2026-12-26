@@ -233,19 +233,6 @@ public static partial class TianmaH5SDK
         }
     }
 
-    public static void GetExchangeCoins(Action<string> onResult)
-    {
-        var requestId = Register(onResult);
-        try
-        {
-            NativeGetExchangeCoins(requestId);
-        }
-        catch (Exception error)
-        {
-            Fail(requestId, error.Message);
-        }
-    }
-
     public static void GetBalance(Action<string> onResult)
     {
         var requestId = Register(onResult);
@@ -288,65 +275,12 @@ public static partial class TianmaH5SDK
     public static bool IsOnlyBuyOnce(string productJson) =>
         NativeIsOnlyBuyOnce(productJson) != 0;
 
-    public static void ExchangeCoin(int coinId, int count, Action<string> onResult)
+    public static void PayProduct(string productId, string overrideProductName, string image, Action<string> onResult)
     {
         var requestId = Register(onResult);
         try
         {
-            NativeExchangeCoin(coinId, count, requestId);
-        }
-        catch (Exception error)
-        {
-            Fail(requestId, error.Message);
-        }
-    }
-
-    public static void BuyGoods(int goodsId, int count, Action<string> onResult)
-    {
-        var requestId = Register(onResult);
-        try
-        {
-            NativeBuyGoods(goodsId, count, requestId);
-        }
-        catch (Exception error)
-        {
-            Fail(requestId, error.Message);
-        }
-    }
-
-    public static void GetPayOrderStatus(int orderId, Action<string> onResult)
-    {
-        var requestId = Register(onResult);
-        try
-        {
-            NativeGetPayOrderStatus(orderId, requestId);
-        }
-        catch (Exception error)
-        {
-            Fail(requestId, error.Message);
-        }
-    }
-
-    /// <summary>拉起充值页；H5 桥固定传 0，回调金额值不使用</summary>
-    public static void OpenCharge(Action<string> onResult)
-    {
-        var requestId = Register(onResult);
-        try
-        {
-            NativeOpenCharge(requestId);
-        }
-        catch (Exception error)
-        {
-            Fail(requestId, error.Message);
-        }
-    }
-
-    public static void PayProduct(string productId, string name, string image, Action<string> onResult)
-    {
-        var requestId = Register(onResult);
-        try
-        {
-            NativePayProductWithDisplay(productId, name, image, requestId);
+            NativePayProductWithDisplay(productId, overrideProductName, image, requestId);
         }
         catch (Exception error)
         {

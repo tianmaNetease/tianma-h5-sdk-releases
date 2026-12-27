@@ -1,6 +1,6 @@
 # 天马 H5 SDK 功能接入说明
 
-版本：`1.0.3-beta.6`
+版本：`1.0.3-beta.7`
 
 本文件按 `src/scripts/index.ts` 的对外导出顺序组织，描述所有接入方式共用的能力。  
 各平台的文件位置、引入方式和启动流程见包内 `README.md` 或产物仓库 `docs/<platform>.md`。
@@ -51,7 +51,10 @@ type SDKResult<T> = { ok: true; data: T } | { ok: false; code: number; message: 
 | `onTrialResumedListener(cb)` / `offTrialResumedListener(cb)`           | 对偶恢复事件：完成购买后触发，业务据此恢复游戏表现；同步返回 `SDKResult<null>`，入参非函数返回 `-113`                 |
 
 `updateSplashProgress(progress)` 可在 `init` 之前随时调用，用于回传加载进度：App 会在上层覆盖一张 loading 图，回传进度用于更新它；当用户加载完成、可以直接进行游戏时传入 `100`，上层 loading 解除。  
-进度必须是 `0~100` 的数字，非法返回 `-112`；桥缺失返回 `-101`，调用抛错时返回失败结果，不向上抛出。  
+进度必须是 `0~100` 的数字，非法返回 `-112`；桥缺失返回 `-101`，调用抛错时返回失败结果，不向上抛出。
+
+> **加载进度超时兜底（重要）**：**若 10 秒内未收到 `updateSplashProgress` 上报，将触发卡死兜底逻辑并强制解除上层 loading 遮罩。** 请在启动加载阶段及时回传进度，加载完成可进入游戏时传入 `100`。
+
 除 `updateSplashProgress` 外，`init` 成功前不要加载游戏或调用其他业务接口。  
 **成功与失败都会回调**：必须判断 `result.ok === true` 后再启动业务，禁止把回调直接接到 `startGame` 之类的启动函数。
 
@@ -106,29 +109,12 @@ trackEvent('tianma_ending_reach', {
 
 ## 商城
 
-商城有两套互相独立的接入方式：
-
-1. **自己接入**：用查询和动作接口，自己画 UI、自己控制兑换 / 轮询 / 下单。
-2. **一键购买**：直接调 `payProduct(productId, name, image)`，SDK 负责购买页、余额、限购、兑换、轮询、下单和充值。
+SDK 提供商品、余额与已购查询接口，购买统一调用 `payProduct` 拉起宿主原生支付页。
 
 ### 商品与币种前提
 
-- 作品币是**作品内货币**，服务端购买只扣作品币
-- 金马尼是 **App 侧货币**，不能直接购买商品
-- 金马尼与作品币 **1:1**，由玩家手动兑换成作品币；兑换不可逆
-- 已兑换的作品币不可转换回金马尼
-- `getBalance()` 返回：
-
-```ts
-{
-    coin: number // 作品币
-    tianma: number // 金马尼
-}
-```
-
-- 商品分两类：
-    - **一次性商品**：`payType === 1`，固定数量 `1`，购买过不能再买
-    - **无限次数商品**：`payType === 2`，允许重复购买，数量 `1~99`
+- 作品币是**作品内货币**（购买只扣作品币），金马尼是 **App 侧货币**（与作品币 **1:1** 兑换，兑换不可逆）。购买时由 App 自动处理余额：作品币不足时优先使用金马尼兑换补足，若仍不足则提示玩家充值
+- 商品按 `payType` 分两类：`1` 为**一次性商品**（固定数量 `1`），`2` 为**无限次数商品**（可重复购买，数量 `1~99`）
 - 商品有两种 id：
 
 | 场景                                    | 使用哪个 id                          |
@@ -137,13 +123,11 @@ trackEvent('tianma_ending_reach', {
 | `isAlreadyBought` / `getPurchaseCounts` | `product.productId`                  |
 | 从 `childrenList` 找子商品              | `child.id` 匹配子商品的 `product.id` |
 
-> **复合礼包规则（重点）**
+> **限购与复合礼包规则（重点）**
 >
-> - 复合礼包整体只能购买一次；购买前只需校验复合礼包自身已购，子商品已购不拦截。
-> - 复合礼包购买成功时，返回结果与购买次数查询都会同时包含复合礼包和子商品。
-> - **如果复合礼包里包含玩家此前已购买过的一次性限购子商品，服务端本次不会重复下发该子商品。**
-> - 因此本次购买返回（`payProduct`）不会包含该子商品；复合礼包自身与其余子商品正常返回。
-> - `getPurchaseCounts()` 查询历史总量时，该子商品次数保持原有的 1 次不变，不会累加为 2。
+> - **已购 UI 表现**：**一次性单品（`payType === 1`）与复合礼包（`childrenList` 非空，整体限购一次）购买后均不可重复购买。** 业务渲染商城 UI 时，应通过 `isOnlyBuyOnce(product)` 与 `isAlreadyBought(productId)` / `getPurchaseCounts()` 判断；满足「一次性限购且已购买」时按不可再购买状态展示（如「已购买 / 已拥有」、禁用购买入口），避免继续发起 `payProduct`。
+> - **复合礼包校验与下发**：复合礼包购买前只需校验礼包自身是否已购，子商品已购不拦截；购买成功时，`payProduct` 返回与 `getPurchaseCounts()` 均会同时包含复合礼包与子商品。
+> - **已购限购子商品去重**：**若复合礼包包含玩家此前已购买过的一次性限购子商品，服务端本次不会重复下发该子商品**——本次 `payProduct` 返回不含该子商品（礼包自身与其余子商品正常返回），`getPurchaseCounts()` 历史总量中该子商品保持 1 次不累加。
 
 ### 数据结构
 
@@ -170,30 +154,14 @@ trackEvent('tianma_ending_reach', {
 
 #### MallPurchaseCounts
 
-用户的购买记录，记录每个商品对应的购买次数（`productId → 购买次数`）。
+用户的购买记录（`productId → 购买次数`）：
 
 ```ts
 type MallPurchaseCounts = Record<string, number>
 ```
 
-| 字段 | 类型     | 说明                     |
-| ---- | -------- | ------------------------ |
-| 键   | `string` | 商品业务编号 `productId` |
-| 值   | `number` | 该商品的购买次数         |
-
-以下接口成功时 `data` 为 `MallPurchaseCounts`：
-
-```ts
-getPurchaseCounts(): Promise<SDKResult<MallPurchaseCounts>>
-payProduct(
-    productId: string,
-    overrideProductName?: string,
-    image?: string,
-): Promise<SDKResult<MallPurchaseCounts>>
-```
-
-- `payProduct`：返回本次购买记录（各命中商品的购买次数；复合礼包同时包含复合礼包自身与本次解锁的子商品）
-- `getPurchaseCounts()`：返回历史累计购买记录（服务端会同时下发复合礼包与子商品验证码，两者都会计入）
+- `payProduct`：返回本次购买记录
+- `getPurchaseCounts()`：返回历史累计购买记录
 
 ### 查询与购买
 
@@ -207,11 +175,7 @@ const bought = await isAlreadyBought(productId)
 const once = isOnlyBuyOnce(product)
 ```
 
-- `getProducts()` 返回 `MallProduct[]`
-- `getBalance()` 返回 `{ coin, tianma }`
-- `getPurchaseCounts()` 返回 `{ [productId]: 购买次数 }`
-- `isAlreadyBought(productId)` 判断商品是否已购
-- `isOnlyBuyOnce(product)` 同步返回 `SDKResult<boolean>`，判断商品是否为一次性限购（`payType === 1` 或 `childrenList` 非空）
+各接口返回值与说明见下方「接口清单」。
 
 #### 2. 发起购买
 
@@ -234,8 +198,8 @@ const result = await payProduct(
 | API                          | 返回 `data`          | 说明                                                                                           |
 | ---------------------------- | -------------------- | ---------------------------------------------------------------------------------------------- |
 | `getProducts()`              | `MallProduct[]`      | 商品列表                                                                                       |
-| `getBalance()`               | `{ coin, tianma }`   | 作品币 + 金马尼余额                                                                            |
-| `getPurchaseCounts()`        | `MallPurchaseCounts` | 查询用户历史购买记录（各商品累计购买次数）                                                     |
+| `getBalance()`               | `{ coin, tianma }`   | 作品币（`coin`）与金马尼（`tianma`）余额                                                       |
+| `getPurchaseCounts()`        | `MallPurchaseCounts` | 查询用户历史累计购买记录（各商品累计购买次数）                                                 |
 | `isAlreadyBought(productId)` | `boolean`            | 是否购买过                                                                                     |
 | `isOnlyBuyOnce(product)`     | `boolean`            | 同步返回，是否一次性限购商品（`payType === 1` 或复合礼包 `childrenList` 非空），入参是商品对象 |
 
@@ -767,15 +731,12 @@ player.on('pause', onState)
 | `-212`                    | 本地写入失败                                                                                                           |
 | `-213`                    | 本地存储不可用（IndexedDB 不存在、被拒绝或打开失败，具体见 message）                                                   |
 | `-214`                    | 文件内容为空（上传或本地写入）                                                                                         |
-| `-301`                    | 商品不存在                                                                                                             |
-| `-302`                    | 已有购买或充值流程进行中                                                                                               |
-| `-304`                    | 用户取消                                                                                                               |
-| `-305`                    | 一次性商品或复合礼包已购                                                                                               |
-| `-306`                    | 档位未就绪                                                                                                             |
-| `-307`                    | 兑换未知异常                                                                                                           |
-| `-308`                    | 订单校验失败                                                                                                           |
-| `-309`                    | 下单未知异常                                                                                                           |
-| `-310`                    | 购买未知异常                                                                                                           |
+| `-302`                    | 已有购买流程进行中                                                                                                     |
+| `-311`                    | 买断试玩期暂不支持内购，买断完整版后可用                                                                               |
+| `-312`                    | 宿主原生支付失败                                                                                                       |
+| `-313`                    | 购买未知异常                                                                                                           |
+| `-314`                    | 用户主动关闭支付页                                                                                                     |
+| `-315`                    | 扫码预览模式下不可支付                                                                                                 |
 | `-402`                    | 没有引入播放器模块 `tianma-player.js`，或创建时工厂未返回实例                                                          |
 | `-403`                    | 播放器已销毁                                                                                                           |
 | `-404`                    | 播放器容器不存在                                                                                                       |

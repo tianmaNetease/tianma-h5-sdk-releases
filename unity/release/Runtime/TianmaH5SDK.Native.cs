@@ -39,13 +39,6 @@ public static partial class TianmaH5SDK
 #endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-    [DllImport("__Internal", EntryPoint = "getExchangeCoins")]
-    private static extern void NativeGetExchangeCoins(uint requestId);
-#else
-    private static void NativeGetExchangeCoins(uint requestId) { }
-#endif
-
-#if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "getBalance")]
     private static extern void NativeGetBalance(uint requestId);
 #else
@@ -123,38 +116,10 @@ public static partial class TianmaH5SDK
 #endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-    [DllImport("__Internal", EntryPoint = "exchangeCoin")]
-    private static extern void NativeExchangeCoin(int coinId, int count, uint requestId);
-#else
-    private static void NativeExchangeCoin(int coinId, int count, uint requestId) { }
-#endif
-
-#if UNITY_WEBGL && !UNITY_EDITOR
-    [DllImport("__Internal", EntryPoint = "buyGoods")]
-    private static extern void NativeBuyGoods(int goodsId, int count, uint requestId);
-#else
-    private static void NativeBuyGoods(int goodsId, int count, uint requestId) { }
-#endif
-
-#if UNITY_WEBGL && !UNITY_EDITOR
-    [DllImport("__Internal", EntryPoint = "getPayOrderStatus")]
-    private static extern void NativeGetPayOrderStatus(int orderId, uint requestId);
-#else
-    private static void NativeGetPayOrderStatus(int orderId, uint requestId) { }
-#endif
-
-#if UNITY_WEBGL && !UNITY_EDITOR
-    [DllImport("__Internal", EntryPoint = "openCharge")]
-    private static extern void NativeOpenCharge(uint requestId);
-#else
-    private static void NativeOpenCharge(uint requestId) { }
-#endif
-
-#if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal", EntryPoint = "payProduct")]
-    private static extern void NativePayProductWithDisplay(string productId, string name, string image, uint requestId);
+    private static extern void NativePayProductWithDisplay(string productId, string overrideProductName, string image, uint requestId);
 #else
-    private static void NativePayProductWithDisplay(string productId, string name, string image, uint requestId) { }
+    private static void NativePayProductWithDisplay(string productId, string overrideProductName, string image, uint requestId) { }
 #endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR

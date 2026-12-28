@@ -45,48 +45,6 @@ public class MallProductChild
     public int total;
 }
 
-/// <summary>作品币兑换档位（getExchangeCoins 的 data 元素，实测字段）</summary>
-[Serializable]
-public class ExchangeCoinConfig
-{
-    /// <summary>档位 id</summary>
-    public int id;
-
-    /// <summary>档位名，如「10个作品币」</summary>
-    public string name;
-
-    /// <summary>价格（金马尼）</summary>
-    public int price;
-
-    /// <summary>每档作品币数量</summary>
-    public int coin;
-
-    /// <summary>1 表示可按数量兑换，0 为固定档</summary>
-    public int canBuyMultiple;
-
-    /// <summary>作品币别名，如 `com.netease.yq1.coin.100005899.10`</summary>
-    public string coinAlias;
-
-    /// <summary>作品 id</summary>
-    public int gameId;
-}
-
-/// <summary>金马尼兑换作品币的支付订单（exchangeCoin 的 data）</summary>
-[Serializable]
-public class MallExchangeResult
-{
-    /// <summary>待轮询的支付订单 id（实测必返回）</summary>
-    public int payOrderId;
-}
-
-/// <summary>支付订单状态（getPayOrderStatus 的 data）</summary>
-[Serializable]
-public class MallPayOrderStatus
-{
-    /// <summary>1 为支付成功</summary>
-    public int status;
-}
-
 /// <summary>双币余额：作品币 + 金马尼</summary>
 [Serializable]
 public class MallBalance
@@ -98,7 +56,7 @@ public class MallBalance
     public int tianma;
 }
 
-/// <summary>已购情况：productId → 购买次数；对应 H5 的 `Record&lt;string, number&gt;`，相同验证码出现几次就累加几次</summary>
+/// <summary>用户购买记录：productId → 购买次数，记录每个商品对应的购买次数（对应 H5 的 `Record&lt;string, number&gt;`）</summary>
 public sealed class MallPurchaseCounts : Dictionary<string, int>
 {
 }

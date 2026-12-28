@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
+using UnityEngine;
 
 /// <summary>
 /// 天马 H5 SDK 的 Unity WebGL 壳（对外 API）。
@@ -126,9 +127,30 @@ public static partial class TianmaH5SDK
         if (_onTrialResumed == null) NativeOffTrialResumedListener();
     }
 
+    // JS Number.MAX_SAFE_INTEGER（2^53 - 1）：超出此范围的 long 经 JSON.parse 会丢失精度
+    private const long MaxSafeJsInteger = 9007199254740991L;
+
     /// <summary>拉取指定 vid 列表的视频播放地址（Unity 侧只取播放地址，播放器与 UI 由 Unity 自行实现）</summary>
     public static void InitPlayerResources(long[] vids, Action<string> onResult)
     {
+        if (vids == null || vids.Length == 0)
+        {
+            const string message = "InitPlayerResources 参数非法：vids 不能为空";
+            Debug.LogError($"[TianmaH5SDK] {message}");
+            onResult?.Invoke(FailureJson(message));
+            return;
+        }
+        for (var i = 0; i < vids.Length; i++)
+        {
+            var vid = vids[i];
+            if (vid <= 0 || vid > MaxSafeJsInteger)
+            {
+                var message = $"InitPlayerResources 参数非法：vids[{i}]={vid} 必须是 1~{MaxSafeJsInteger} 的 long 正整数（避免 32 位 int 溢出）";
+                Debug.LogError($"[TianmaH5SDK] {message}");
+                onResult?.Invoke(FailureJson(message));
+                return;
+            }
+        }
         var vidsJson = FormatLongArrayJson(vids);
         var requestId = Register(onResult);
         try
@@ -211,19 +233,6 @@ public static partial class TianmaH5SDK
         }
     }
 
-    public static void GetExchangeCoins(Action<string> onResult)
-    {
-        var requestId = Register(onResult);
-        try
-        {
-            NativeGetExchangeCoins(requestId);
-        }
-        catch (Exception error)
-        {
-            Fail(requestId, error.Message);
-        }
-    }
-
     public static void GetBalance(Action<string> onResult)
     {
         var requestId = Register(onResult);
@@ -266,65 +275,12 @@ public static partial class TianmaH5SDK
     public static bool IsOnlyBuyOnce(string productJson) =>
         NativeIsOnlyBuyOnce(productJson) != 0;
 
-    public static void ExchangeCoin(int coinId, int count, Action<string> onResult)
+    public static void PayProduct(string productId, string overrideProductName, string image, Action<string> onResult)
     {
         var requestId = Register(onResult);
         try
         {
-            NativeExchangeCoin(coinId, count, requestId);
-        }
-        catch (Exception error)
-        {
-            Fail(requestId, error.Message);
-        }
-    }
-
-    public static void BuyGoods(int goodsId, int count, Action<string> onResult)
-    {
-        var requestId = Register(onResult);
-        try
-        {
-            NativeBuyGoods(goodsId, count, requestId);
-        }
-        catch (Exception error)
-        {
-            Fail(requestId, error.Message);
-        }
-    }
-
-    public static void GetPayOrderStatus(int orderId, Action<string> onResult)
-    {
-        var requestId = Register(onResult);
-        try
-        {
-            NativeGetPayOrderStatus(orderId, requestId);
-        }
-        catch (Exception error)
-        {
-            Fail(requestId, error.Message);
-        }
-    }
-
-    /// <summary>拉起充值页；H5 桥固定传 0，回调金额值不使用</summary>
-    public static void OpenCharge(Action<string> onResult)
-    {
-        var requestId = Register(onResult);
-        try
-        {
-            NativeOpenCharge(requestId);
-        }
-        catch (Exception error)
-        {
-            Fail(requestId, error.Message);
-        }
-    }
-
-    public static void PayProduct(string productId, string name, string image, Action<string> onResult)
-    {
-        var requestId = Register(onResult);
-        try
-        {
-            NativePayProductWithDisplay(productId, name, image, requestId);
+            NativePayProductWithDisplay(productId, overrideProductName, image, requestId);
         }
         catch (Exception error)
         {
